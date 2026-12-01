@@ -10,7 +10,7 @@ static char buf[8192];
 
 static const char *ALARM_OK =
     "{\"id\":3,\"enabled\":true,\"hour\":7,\"minute\":30,\"days\":31,\"pre_minutes\":5,"
-    "\"pre_volume\":60,\"main_volume\":70,\"label\":\"출근\",\"clipset\":\"default\",\"song\":\"a.mp3\"}";
+    "\"pre_volume\":60,\"main_volume\":70,\"label\":\"출근\"}";
 
 void setUp(void) { err[0] = '\0'; }
 void tearDown(void) {}
@@ -37,7 +37,7 @@ static const char *with(const char *field_json)
     /* 기본값 뒤에 같은 키를 다시 쓰면 cJSON은 앞의 것을 찾으므로, 키를 바꿔 끼운다 */
     snprintf(j, sizeof(j),
              "{\"enabled\":true,\"hour\":7,\"minute\":30,\"days\":31,\"pre_minutes\":5,"
-             "\"pre_volume\":60,\"main_volume\":70,\"label\":\"x\",\"clipset\":\"\",\"song\":\"\"}");
+             "\"pre_volume\":60,\"main_volume\":70,\"label\":\"x\"}");
     char key[32];
     sscanf(field_json, "\"%31[^\"]\"", key);
     char needle[40];
@@ -102,7 +102,7 @@ void test_alarm_json_missing_field(void)
     alarm_t a;
     const char *no_minute =
         "{\"enabled\":true,\"hour\":7,\"days\":31,\"pre_minutes\":5,"
-        "\"pre_volume\":60,\"main_volume\":70,\"label\":\"x\",\"clipset\":\"\",\"song\":\"\"}";
+        "\"pre_volume\":60,\"main_volume\":70,\"label\":\"x\"}";
     TEST_ASSERT_FALSE(web_alarm_from_json(no_minute, &a, err, sizeof(err)));
     TEST_ASSERT_EQUAL_STRING("minute missing", err);
     TEST_ASSERT_FALSE(web_alarm_from_json("{", &a, err, sizeof(err)));
@@ -127,12 +127,19 @@ void test_settings_partial_update(void)
     TEST_ASSERT_TRUE(web_settings_from_json("{\"device_name\":\"usagi-mj\",\"night_end_min\":360}", &b, &s, err, sizeof(err)));
     TEST_ASSERT_EQUAL_STRING("usagi-mj", s.device_name);
     TEST_ASSERT_EQUAL_UINT16(360, s.night_end_min);
+
+    TEST_ASSERT_TRUE(web_settings_from_json("{\"clipset\":\"momonga\"}", &b, &s, err, sizeof(err)));
+    TEST_ASSERT_EQUAL_STRING("momonga", s.clipset);
+    TEST_ASSERT_EQUAL_STRING(b.device_name, s.device_name);
 }
 
 void test_settings_rejects_invalid(void)
 {
     app_settings_t b = base(), s;
     TEST_ASSERT_FALSE(web_settings_from_json("{\"device_name\":\"Bad_Name\"}", &b, &s, err, sizeof(err)));
+    TEST_ASSERT_FALSE(web_settings_from_json("{\"clipset\":\"../x\"}", &b, &s, err, sizeof(err)));
+    TEST_ASSERT_EQUAL_STRING("clipset must be a-z, 0-9, '-', '_' (1-31)", err);
+    TEST_ASSERT_FALSE(web_settings_from_json("{\"clipset\":\"\"}", &b, &s, err, sizeof(err)));
     TEST_ASSERT_FALSE(web_settings_from_json("{\"night_start_min\":1440}", &b, &s, err, sizeof(err)));
     TEST_ASSERT_FALSE(web_settings_from_json("{\"snooze_min\":31}", &b, &s, err, sizeof(err)));
     TEST_ASSERT_EQUAL_STRING("snooze_min out of range", err);

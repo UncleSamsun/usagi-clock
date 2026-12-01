@@ -20,7 +20,7 @@ extern "C" {
 
 #define AUDIO_SAMPLE_RATE 16000      /* 비프음 샘플레이트 */
 #define AUDIO_PEAK_MAX    16383      /* 볼륨 100일 때 최대 진폭 */
-#define AUDIO_NAME_MAX    64         /* alarm_t.song 크기와 같음 */
+#define AUDIO_NAME_MAX    64         /* SD 파일 이름 최대(끝 0 포함) */
 
 typedef struct { uint32_t phase; } audio_tone_t;   /* 32비트 위상 누산기 */
 

@@ -58,8 +58,6 @@ typedef struct {
     uint8_t pre_volume;    /* 0..100 */
     uint8_t main_volume;   /* 0..100 */
     char    label[24];
-    char    clipset[32];   /* SD /clips/ 아래 세트 이름 */
-    char    song[64];      /* SD /sounds/ 아래 파일 이름 */
 } alarm_t;
 
 typedef struct {

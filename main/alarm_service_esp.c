@@ -3,6 +3,7 @@
 #include <string.h>
 #include <sys/time.h>
 
+#include "app_config.h"
 #include "audio.h"
 #include "display_ui.h"
 #include "esp_log.h"
@@ -62,16 +63,18 @@ static void handle_output(const alarm_output_t *out)
         return;
     }
 
-    /* 볼륨·노래·클립 세트는 대표 알람에서 꺼낸다. 목록에서 지워졌으면 기본값 */
+    /* 볼륨은 대표 알람에서 꺼낸다(목록에서 지워졌으면 기본값). 클립과 노래는 기기의 테마(클립 세트) 폴더 */
     uint8_t pre_vol = s_fallback_volume, main_vol = s_fallback_volume;
-    char song[AUDIO_NAME_MAX] = "", clipset[AUDIO_NAME_MAX] = "";
+    char clipset[AUDIO_NAME_MAX] = "";
+    if (out->actions & (ALARM_ACT_PRE_CLIP | ALARM_ACT_MAIN_START)) {
+        app_settings_t st = app_settings_get();
+        strncpy(clipset, st.clipset, sizeof(clipset) - 1);
+    }
     lock();
     const alarm_t *a = find_alarm(out->alarm_id);
     if (a != NULL) {
         pre_vol = a->pre_volume;
         main_vol = a->main_volume;
-        strncpy(song, a->song, sizeof(song) - 1);
-        strncpy(clipset, a->clipset, sizeof(clipset) - 1);
     }
     unlock();
 
@@ -83,7 +86,7 @@ static void handle_output(const alarm_output_t *out)
     }
     if (out->actions & ALARM_ACT_MAIN_START) {
         ESP_LOGI(TAG, "ring id=%u", out->alarm_id);
-        post_audio(AUDIO_OP_ALARM_LOOP, main_vol, song);
+        post_audio(AUDIO_OP_ALARM_LOOP, main_vol, clipset);
     }
     if (out->actions & ALARM_ACT_PRE_CLIP) {
         post_audio(AUDIO_OP_PRE_TICK, pre_vol, clipset);

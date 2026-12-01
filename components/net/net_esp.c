@@ -83,7 +83,7 @@ static void load_or_make_ap_pass(char out[17])
     nvs_handle_t h;
     size_t len = 17;
     if (nvs_open(NVS_NS_FACTORY, NVS_READWRITE, &h) != ESP_OK) {
-        strcpy(out, "usagi-setup");
+        strcpy(out, "chiikawatch");
         return;
     }
     if (nvs_get_str(h, NVS_KEY_AP_PASS, out, &len) != ESP_OK || strlen(out) < 8) {
@@ -259,7 +259,7 @@ esp_err_t net_start(bool setup_button, const char *hostname)
 
     uint8_t mac[6];
     esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
-    snprintf(s_status.ap_ssid, sizeof(s_status.ap_ssid), "Usagi-Setup-%02X%02X", mac[4], mac[5]);
+    snprintf(s_status.ap_ssid, sizeof(s_status.ap_ssid), "CHIIKAWATCH-%02X%02X", mac[4], mac[5]);
     load_or_make_ap_pass(s_status.ap_pass);
 
     s_has_creds = load_creds(&s_creds);

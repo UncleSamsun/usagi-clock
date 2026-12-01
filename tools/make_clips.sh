@@ -10,7 +10,7 @@ OUT=${2:-"$(dirname "$0")/../assets/sd"}
 CAND=${3:-"$(dirname "$0")/../assets/candidates"}
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
-mkdir -p "$OUT/clips/default" "$OUT/sounds" "$CAND"
+mkdir -p "$OUT/clips/usagi" "$CAND"
 
 ffmpeg -nostdin -v error -y -i "$SRC" -vn -ac 1 -ar 22050 "$W/full.wav"
 
@@ -58,12 +58,12 @@ while read -r s e; do
 done <<< "$SEGS"
 
 # 기본 세트: 음량이 고르고 잡음이 적은 3번째 "우"(u_2)와 4번째 "나"(na_2). 2026-12-01 들어 보고 확인
-clip 3.866 4.019 "$OUT/clips/default/01_u.mp3"
-clip 4.852 5.037 "$OUT/clips/default/02_na.mp3"
+clip 3.866 4.019 "$OUT/clips/usagi/01_u.mp3"
+clip 4.852 5.037 "$OUT/clips/usagi/02_na.mp3"
 
 # 영상 끝 음악(13.87~17.67초): 페이드 인 10ms, 끝 0.3초 페이드 아웃
 ffmpeg -nostdin -v error -y -ss 13.873 -to 17.673 -i "$SRC" -vn -ac 1 -ar 44100 "$W/song.wav"
 gain=$(peak_gain "$W/song.wav")
 ffmpeg -nostdin -v error -y -i "$W/song.wav" -af "volume=${gain}dB,afade=t=in:st=0:d=0.01,afade=t=out:st=3.5:d=0.3" \
-    -ac 1 -ar 44100 -b:a 128k "$OUT/sounds/usagi_jingle.mp3"
-echo "usagi_jingle.mp3  13.87~17.67s  +${gain}dB"
+    -ac 1 -ar 44100 -b:a 128k "$OUT/clips/usagi/song_usagi_jingle.mp3"   # 테마 노래는 세트 폴더 안 song_ 이름
+echo "song_usagi_jingle.mp3  13.87~17.67s  +${gain}dB"

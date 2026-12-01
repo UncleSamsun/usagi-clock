@@ -1,4 +1,3 @@
-## JSON(cJSON)과 웹 페이지 파일시스템(LittleFS)
+## JSON(cJSON). 웹 페이지 파일은 펌웨어에 넣으므로(EMBED_FILES) 파일시스템이 필요 없다
 dependencies:
   espressif/cjson: "^1.7.18"
-  joltwallet/littlefs: "^1.16.0"

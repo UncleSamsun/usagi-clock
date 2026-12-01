@@ -1,6 +1,6 @@
 # 16MB 플래시 기준. 오프셋을 비우면 앞 파티션 바로 뒤(정렬 맞춤)에 놓인다.
 # ota_1은 0x420000, storage는 0x820000에서 시작하고, 0xA20000 이후는 여유 공간이다.
-# storage는 LittleFS로 쓴다(서브타입 이름만 spiffs).
+# storage는 지금 쓰지 않는다(웹 파일은 펌웨어 안에 들어 있다, 2026-12-01). 나중을 위한 여유 공간.
 # Name,   Type, SubType, Offset,  Size
 nvs,      data, nvs,     0x9000,  0x6000
 otadata,  data, ota,     0xf000,  0x2000

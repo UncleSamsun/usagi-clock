@@ -54,3 +54,15 @@ void audio_sort_names(char names[][AUDIO_NAME_MAX], size_t count)
 {
     qsort(names, count, AUDIO_NAME_MAX, cmp_names);
 }
+
+#define THEME_SONG_PREFIX "song_"
+
+bool audio_is_theme_song(const char *name)
+{
+    return strncmp(name, THEME_SONG_PREFIX, sizeof(THEME_SONG_PREFIX) - 1) == 0 && audio_is_mp3_name(name);
+}
+
+bool audio_is_clip_name(const char *name)
+{
+    return audio_is_mp3_name(name) && !audio_is_theme_song(name);
+}

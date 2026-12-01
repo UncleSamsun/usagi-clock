@@ -8,6 +8,7 @@
 
 #include "alarm_core.h"
 #include "alarm_service_esp.h"
+#include "app_config.h"
 #include "esp_console.h"
 #include "esp_log.h"
 #include "timekeeper.h"
@@ -101,16 +102,33 @@ static int apply_list(size_t n)
 
 static void print_alarm(const alarm_t *a)
 {
-    printf("id=%-3u %s %02u:%02u days=%02x pre=%-2u vol=%u/%u label=\"%s\" song=\"%s\" clips=\"%s\"\n",
+    printf("id=%-3u %s %02u:%02u days=%02x pre=%-2u vol=%u/%u label=\"%s\"\n",
            a->id, a->enabled ? "on " : "off", a->hour, a->minute, a->days_mask, a->pre_minutes,
-           a->pre_volume, a->main_volume, a->label, a->song, a->clipset);
+           a->pre_volume, a->main_volume, a->label);
+}
+
+/* clipset [이름]: 이 기기의 클립 세트(= 기기 별명)를 보거나 바꾼다 */
+static int cmd_clipset(int argc, char **argv)
+{
+    app_settings_t s = app_settings_get();
+    if (argc < 2) {
+        printf("clipset=\"%s\"\n", s.clipset);
+        return 0;
+    }
+    if (!app_clipset_name_ok(argv[1])) {
+        printf("name must be a-z, 0-9, '-', '_' (1-%d)\n", APP_CLIPSET_MAX);
+        return 1;
+    }
+    snprintf(s.clipset, sizeof(s.clipset), "%s", argv[1]);
+    esp_err_t err = app_settings_set(&s);
+    printf(err == ESP_OK ? "ok\n" : "failed: %s\n", esp_err_to_name(err));
+    return err == ESP_OK ? 0 : 1;
 }
 
 /*
  * alarm list
  * alarm add <id> <HH:MM> <days_hex> <pre_min> [label]   예) alarm add 1 07:00 1f 5 work
  * alarm del <id> | alarm clear | alarm on <id> | alarm off <id>
- * alarm song <id> <name> | alarm clips <id> <set>
  */
 static int cmd_alarm(int argc, char **argv)
 {
@@ -132,7 +150,7 @@ static int cmd_alarm(int argc, char **argv)
 
     uint8_t id = 0;
     if (argc < 3 || !parse_u8(argv[2], 10, &id) || id == 0) {
-        printf("usage: alarm add <id> <HH:MM> <days_hex> <pre_min> [label] | del|on|off <id> | song|clips <id> <name> | list | clear\n");
+        printf("usage: alarm add <id> <HH:MM> <days_hex> <pre_min> [label] | del|on|off <id> | list | clear\n");
         return 1;
     }
     int idx = find_index(n, id);
@@ -173,16 +191,6 @@ static int cmd_alarm(int argc, char **argv)
         s_list[idx].enabled = strcmp(sub, "on") == 0;
         return apply_list(n);
     }
-    if ((strcmp(sub, "song") == 0 || strcmp(sub, "clips") == 0) && argc >= 4) {
-        if (strcmp(sub, "song") == 0) {
-            memset(s_list[idx].song, 0, sizeof(s_list[idx].song));
-            strncpy(s_list[idx].song, argv[3], sizeof(s_list[idx].song) - 1);
-        } else {
-            memset(s_list[idx].clipset, 0, sizeof(s_list[idx].clipset));
-            strncpy(s_list[idx].clipset, argv[3], sizeof(s_list[idx].clipset) - 1);
-        }
-        return apply_list(n);
-    }
     printf("unknown subcommand\n");
     return 1;
 }
@@ -191,7 +199,7 @@ void dev_console_start(void)
 {
     esp_console_repl_t *repl = NULL;
     esp_console_repl_config_t repl_cfg = ESP_CONSOLE_REPL_CONFIG_DEFAULT();
-    repl_cfg.prompt = "usagi>";
+    repl_cfg.prompt = "chiikawatch>";
     repl_cfg.max_cmdline_length = 160;
 
     esp_console_dev_usb_serial_jtag_config_t hw_cfg = ESP_CONSOLE_DEV_USB_SERIAL_JTAG_CONFIG_DEFAULT();
@@ -204,7 +212,8 @@ void dev_console_start(void)
     const esp_console_cmd_t cmds[] = {
         { .command = "settime", .help = "set time: settime <utc_epoch>", .func = cmd_settime },
         { .command = "time", .help = "show current time", .func = cmd_time },
-        { .command = "alarm", .help = "alarm list|add|del|on|off|song|clips|clear", .func = cmd_alarm },
+        { .command = "alarm", .help = "alarm list|add|del|on|off|clear", .func = cmd_alarm },
+        { .command = "clipset", .help = "show or set this clock's clip set (nickname): clipset [name]", .func = cmd_clipset },
     };
     for (size_t i = 0; i < sizeof(cmds) / sizeof(cmds[0]); i++) {
         esp_console_cmd_register(&cmds[i]);

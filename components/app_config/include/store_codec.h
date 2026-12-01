@@ -22,7 +22,7 @@ extern "C" {
 
 #define STORE_MAGIC_ALARMS     0x41475355u   /* "USGA" */
 #define STORE_MAGIC_SETTINGS   0x53475355u   /* "USGS" */
-#define STORE_VERSION          1
+#define STORE_VERSION          2   /* 2: 클립 세트(테마)를 기기 설정으로, 노래는 테마 폴더로 옮겨 알람에서 뺌 */
 #define STORE_HEADER_BYTES     16
 #define STORE_ALARMS_MAX_BYTES (STORE_HEADER_BYTES + ALARM_MAX * sizeof(alarm_t))
 #define STORE_SETTINGS_BYTES   (STORE_HEADER_BYTES + sizeof(app_settings_t))

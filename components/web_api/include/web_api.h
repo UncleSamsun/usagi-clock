@@ -9,12 +9,13 @@
  * 웹에는 인증이 없으므로(설계 5.5 MVP) 들어오는 값은 모두 여기서 엄격히 검사한다.
  *
  * 알람 JSON: {"id":1,"enabled":true,"hour":7,"minute":0,"days":127,"pre_minutes":5,
- *            "pre_volume":70,"main_volume":70,"label":"출근","clipset":"default","song":"a.mp3"}
+ *            "pre_volume":70,"main_volume":70,"label":"출근"}
  *   hour는 0..23(12시간 표시는 웹 페이지가 한다), days는 비트마스크(bit0=월).
- *   문자열 길이는 UTF-8 바이트: label 23, clipset 31, song 63 이하.
+ *   문자열 길이는 UTF-8 바이트: label 23 이하. 노래는 알람이 아니라 테마(클립 세트) 폴더에 있다.
  * 설정 JSON: {"snooze_min":5,"long_press_ms":2000,"auto_stop_min":10,"default_volume":70,
  *            "day_brightness":80,"night_brightness":10,"night_start_min":1380,"night_end_min":420,
- *            "device_name":"usagi-mj"}
+ *            "device_name":"chiikawatch-mj","clipset":"usagi"}
+ *   clipset은 이 기기의 미리 알림 클립 세트이자 기기 별명이다(a-z, 0-9, '-', '_' 1..31).
  */
 
 #include <stdbool.h>

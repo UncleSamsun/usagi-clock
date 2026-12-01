@@ -19,7 +19,8 @@ void tearDown(void) {}
 
 void test_defaults_are_valid(void)
 {
-    TEST_ASSERT_EQUAL_STRING("usagi-abcd", s.device_name);
+    TEST_ASSERT_EQUAL_STRING("chiikawatch-abcd", s.device_name);
+    TEST_ASSERT_EQUAL_STRING("usagi", s.clipset);
     TEST_ASSERT_TRUE(app_settings_validate(&s));
     TEST_ASSERT_EQUAL_UINT8(70, s.default_volume);
     TEST_ASSERT_EQUAL_UINT16(1380, s.night_start_min);
@@ -45,11 +46,25 @@ void test_validate_ranges(void)
     t = s; t.default_volume = 101; expect_invalid(t);
     t = s; t.night_start_min = 1440; expect_invalid(t);
     t = s; t.night_end_min = 1440; expect_invalid(t);
+    t = s; t.clipset[0] = 0; expect_invalid(t);
+    t = s; strcpy(t.clipset, "Momonga"); expect_invalid(t);
 
     t = s; t.alarm.snooze_min = 1; t.alarm.long_press_ms = 1000; t.alarm.auto_stop_min = 1;
     TEST_ASSERT_TRUE(app_settings_validate(&t));
     t = s; t.alarm.snooze_min = 30; t.alarm.long_press_ms = 5000; t.alarm.auto_stop_min = 60;
     TEST_ASSERT_TRUE(app_settings_validate(&t));
+}
+
+void test_clipset_name_rules(void)
+{
+    TEST_ASSERT_TRUE(app_clipset_name_ok("momonga"));
+    TEST_ASSERT_TRUE(app_clipset_name_ok("usagi_2-b"));
+    TEST_ASSERT_TRUE(app_clipset_name_ok("abcdefghijklmnopqrstuvwxyz01234"));    /* 31자 */
+    TEST_ASSERT_FALSE(app_clipset_name_ok("abcdefghijklmnopqrstuvwxyz012345"));  /* 32자 */
+    TEST_ASSERT_FALSE(app_clipset_name_ok(""));
+    TEST_ASSERT_FALSE(app_clipset_name_ok("Momonga"));
+    TEST_ASSERT_FALSE(app_clipset_name_ok("../x"));
+    TEST_ASSERT_FALSE(app_clipset_name_ok("a b"));
 }
 
 void test_device_name_rules(void)
@@ -96,6 +111,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_defaults_are_valid);
     RUN_TEST(test_validate_ranges);
+    RUN_TEST(test_clipset_name_rules);
     RUN_TEST(test_device_name_rules);
     RUN_TEST(test_night_window_wraps_midnight);
     RUN_TEST(test_night_window_same_day_and_disabled);

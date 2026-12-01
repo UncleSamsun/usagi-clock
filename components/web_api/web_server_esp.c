@@ -3,14 +3,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <sys/time.h>
 
 #include "audio_files.h"
 #include "cJSON.h"
 #include "esp_app_desc.h"
 #include "esp_check.h"
-#include "esp_littlefs.h"
 #include "esp_log.h"
 #include "net.h"
 #include "sdcard.h"
@@ -18,8 +16,6 @@
 
 static const char *TAG = "web";
 
-#define WWW_ROOT  "/www"
-#define WWW_LABEL "storage"
 
 const web_hooks_t *g_web_hooks;
 static httpd_handle_t s_server;
@@ -267,38 +263,49 @@ static esp_err_t wifi_post(httpd_req_t *req)
     return ESP_OK;
 }
 
-/* ===== 정적 파일(LittleFS의 web/) ===== */
+/* ===== 정적 파일: web/ 파일은 펌웨어 안에 들어 있다(CMakeLists의 EMBED_FILES) ===== */
 
-static const char *content_type(const char *path)
-{
-    const char *ext = strrchr(path, '.');
-    if (ext == NULL) {
-        return "application/octet-stream";
-    }
-    if (strcmp(ext, ".html") == 0) return "text/html; charset=utf-8";
-    if (strcmp(ext, ".js") == 0) return "text/javascript; charset=utf-8";
-    if (strcmp(ext, ".css") == 0) return "text/css; charset=utf-8";
-    if (strcmp(ext, ".svg") == 0) return "image/svg+xml";
-    if (strcmp(ext, ".webmanifest") == 0) return "application/manifest+json";
-    return "application/octet-stream";
-}
+#define WEB_FILE(sym)                                         \
+    extern const uint8_t sym##_start[] asm("_binary_" #sym "_start"); \
+    extern const uint8_t sym##_end[] asm("_binary_" #sym "_end")
+WEB_FILE(index_html);
+WEB_FILE(app_js);
+WEB_FILE(style_css);
+WEB_FILE(icon_svg);
+WEB_FILE(manifest_webmanifest);
+
+typedef struct {
+    const char    *path;
+    const char    *type;
+    const uint8_t *start;
+    const uint8_t *end;
+} web_file_t;
+
+static const web_file_t WEB_FILES[] = {
+    { "/index.html", "text/html; charset=utf-8", index_html_start, index_html_end },
+    { "/app.js", "text/javascript; charset=utf-8", app_js_start, app_js_end },
+    { "/style.css", "text/css; charset=utf-8", style_css_start, style_css_end },
+    { "/icon.svg", "image/svg+xml", icon_svg_start, icon_svg_end },
+    { "/manifest.webmanifest", "application/manifest+json", manifest_webmanifest_start, manifest_webmanifest_end },
+};
 
 static esp_err_t static_get(httpd_req_t *req)
 {
-    char path[96];
     const char *uri = req->uri;
     size_t ulen = strcspn(uri, "?");
+    const web_file_t *file = NULL;
 
     if (ulen == 1 && uri[0] == '/') {
-        snprintf(path, sizeof(path), WWW_ROOT "/index.html");
-    } else if (ulen < 40 && strstr(uri, "..") == NULL) {
-        snprintf(path, sizeof(path), WWW_ROOT "%.*s", (int)ulen, uri);
+        file = &WEB_FILES[0];
     } else {
-        path[0] = '\0';
+        for (size_t i = 0; i < sizeof(WEB_FILES) / sizeof(WEB_FILES[0]) && file == NULL; i++) {
+            if (strlen(WEB_FILES[i].path) == ulen && strncmp(WEB_FILES[i].path, uri, ulen) == 0) {
+                file = &WEB_FILES[i];
+            }
+        }
     }
 
-    struct stat st;
-    if (path[0] == '\0' || stat(path, &st) != 0) {
+    if (file == NULL) {
         if (s_captive) {
             /* 설정 모드: 아이폰의 /hotspot-detect.html 등 모르는 경로는 설정 페이지로 */
             httpd_resp_set_status(req, "302 Found");
@@ -307,23 +314,9 @@ static esp_err_t static_get(httpd_req_t *req)
         }
         return web_send_error(req, "404 Not Found", "not found");
     }
-
-    FILE *f = fopen(path, "rb");
-    if (f == NULL) {
-        return web_send_error(req, "500 Internal Server Error", "open failed");
-    }
-    httpd_resp_set_type(req, content_type(path));
-    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
-    static char chunk[2048];
-    size_t n;
-    while ((n = fread(chunk, 1, sizeof(chunk), f)) > 0) {
-        if (httpd_resp_send_chunk(req, chunk, (ssize_t)n) != ESP_OK) {
-            fclose(f);
-            return ESP_FAIL;
-        }
-    }
-    fclose(f);
-    return httpd_resp_send_chunk(req, NULL, 0);
+    httpd_resp_set_type(req, file->type);
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");   /* 펌웨어가 바뀌면 바로 새 화면 */
+    return httpd_resp_send(req, (const char *)file->start, (ssize_t)(file->end - file->start));
 }
 
 void web_server_set_captive(bool on)
@@ -334,16 +327,6 @@ void web_server_set_captive(bool on)
 esp_err_t web_server_start(const web_hooks_t *hooks)
 {
     g_web_hooks = hooks;
-
-    esp_vfs_littlefs_conf_t fs = {
-        .base_path = WWW_ROOT,
-        .partition_label = WWW_LABEL,
-        .format_if_mount_failed = false,
-        .dont_mount = false,
-    };
-    if (esp_vfs_littlefs_register(&fs) != ESP_OK) {
-        ESP_LOGW(TAG, "web files not found (flash the storage image): API still works");
-    }
 
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.uri_match_fn = httpd_uri_match_wildcard;

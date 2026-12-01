@@ -17,6 +17,8 @@ extern "C" {
 #endif
 
 #define APP_DEVICE_NAME_MAX 24
+#define APP_CLIPSET_MAX     31
+#define APP_CLIPSET_DEFAULT "usagi"
 
 typedef struct {
     alarm_settings_t alarm;          /* 스누즈, 길게 누르기, 자동 정지 (계획 1) */
@@ -26,6 +28,8 @@ typedef struct {
     uint16_t night_start_min;        /* 0..1439 (자정부터 분) */
     uint16_t night_end_min;          /* 0..1439. start == end 이면 야간 없음 */
     char     device_name[APP_DEVICE_NAME_MAX + 1];
+    /* 이 기기의 미리 알림 클립 세트(SD /clips/<이름>). 화면과 웹에서 기기 별명으로도 쓴다 */
+    char     clipset[APP_CLIPSET_MAX + 1];
 } app_settings_t;
 
 /* 범위 [제안] */
@@ -38,11 +42,13 @@ typedef struct {
 #define APP_BRIGHTNESS_MIN      1
 #define APP_MINUTES_PER_DAY     1440
 
-/* device_name = "usagi-" + mac[4], mac[5] 소문자 hex */
+/* device_name = "chiikawatch-" + mac[4], mac[5] 소문자 hex, clipset = APP_CLIPSET_DEFAULT */
 app_settings_t app_settings_default(const uint8_t mac[6]);
 bool    app_settings_validate(const app_settings_t *s);
 /* a-z, 0-9, '-' 1..24자, '-'로 시작하거나 끝나지 않음 (mDNS 이름) */
 bool    app_device_name_ok(const char *name);
+/* a-z, 0-9, '-', '_' 1..31자 (클립 세트 폴더 이름) */
+bool    app_clipset_name_ok(const char *name);
 bool    app_night_active(int64_t local_s, uint16_t start_min, uint16_t end_min);
 /* 울리는 중이면 100, 야간이면 night, 아니면 day */
 uint8_t app_brightness(const app_settings_t *s, int64_t local_s, bool ringing);

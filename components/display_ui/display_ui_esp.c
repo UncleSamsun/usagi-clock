@@ -107,6 +107,19 @@ static void fmt_clock_ampm(int64_t local, char *out, size_t n)
     snprintf(out, n, "%s %s", hm, pm ? "PM" : "AM");
 }
 
+/* 기기 별명을 대문자로(화면 글꼴은 영문만). 비어 있으면 제품 이름 */
+static void fmt_nick(const ui_state_t *s, const char *suffix, char *out, size_t n)
+{
+    char up[sizeof(s->nick)];
+    size_t i = 0;
+    for (; i + 1 < sizeof(up) && s->nick[i] != '\0'; i++) {
+        char c = s->nick[i];
+        up[i] = (c >= 'a' && c <= 'z') ? (char)(c - 'a' + 'A') : c;
+    }
+    up[i] = '\0';
+    snprintf(out, n, "%s%s", i > 0 ? up : "CHIIKAWATCH", suffix);
+}
+
 static void render_wifi(ui_wifi_t w)
 {
     switch (w) {
@@ -126,7 +139,7 @@ static void render(const ui_state_t *s)
     render_wifi(s->wifi);
 
     if (!s->time_known) {
-        lv_label_set_text(s_title_lbl, s->mode == UI_MODE_SETUP ? "SETUP MODE" : "");
+        lv_label_set_text(s_title_lbl, s->mode == UI_MODE_SETUP ? "SETUP MODE" : "CHIIKAWATCH");
         lv_label_set_text(s_time_lbl, "--:--");
         lv_label_set_text(s_ampm_lbl, "");
         lv_label_set_text(s_date_lbl, "SET TIME");
@@ -143,10 +156,11 @@ static void render(const ui_state_t *s)
     ui_fmt_date(s->now_local, buf, sizeof(buf));
     lv_label_set_text(s_date_lbl, buf);
 
-    char t[16];
+    char t[40];
     switch (s->mode) {
     case UI_MODE_PRE:
-        lv_label_set_text(s_title_lbl, "USAGI!");
+        fmt_nick(s, "!", t, sizeof(t));
+        lv_label_set_text(s_title_lbl, t);
         ui_fmt_countdown(s->ring_at - s->now_local, buf, sizeof(buf));
         lv_label_set_text(s_info_lbl, buf);
         break;
@@ -167,7 +181,8 @@ static void render(const ui_state_t *s)
         break;
     case UI_MODE_CLOCK:
     default:
-        lv_label_set_text(s_title_lbl, "");
+        fmt_nick(s, "", t, sizeof(t));
+        lv_label_set_text(s_title_lbl, t);
         if (s->next_alarm_local >= 0) {
             fmt_clock_ampm(s->next_alarm_local, t, sizeof(t));
             snprintf(buf, sizeof(buf), "NEXT %s", t);

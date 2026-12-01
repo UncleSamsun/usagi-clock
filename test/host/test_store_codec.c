@@ -20,7 +20,6 @@ static alarm_t mk(uint8_t id, int h, int m)
     a.pre_volume = 60;
     a.main_volume = 70;
     strcpy(a.label, "출근");
-    strcpy(a.song, "a.mp3");
     return a;
 }
 
@@ -85,7 +84,11 @@ void test_alarms_decode_rejects_wrong_magic_and_version(void)
     TEST_ASSERT_FALSE(store_decode_alarms(copy, len, out, &n, &dropped));
 
     memcpy(copy, buf, len);
-    copy[4] = 2;                                                       /* version 2 */
+    copy[4] = (uint8_t)(STORE_VERSION + 1);                            /* 새 버전 */
+    TEST_ASSERT_FALSE(store_decode_alarms(copy, len, out, &n, &dropped));
+
+    memcpy(copy, buf, len);
+    copy[4] = (uint8_t)(STORE_VERSION - 1);                            /* 이전 버전(클립 세트가 알람에 있던 형식) */
     TEST_ASSERT_FALSE(store_decode_alarms(copy, len, out, &n, &dropped));
 }
 
@@ -106,7 +109,10 @@ void test_alarms_decode_drops_invalid_alarm(void)
 void test_encode_buffer_too_small(void)
 {
     alarm_t in[2] = { mk(1, 7, 0), mk(2, 8, 0) };
-    TEST_ASSERT_EQUAL_size_t(0, store_encode_alarms(in, 2, buf, 100));
+    /* 딱 1바이트 모자란 버퍼 */
+    TEST_ASSERT_EQUAL_size_t(0, store_encode_alarms(in, 2, buf, STORE_HEADER_BYTES + 2 * sizeof(alarm_t) - 1));
+    TEST_ASSERT_EQUAL_size_t(STORE_HEADER_BYTES + 2 * sizeof(alarm_t),
+                             store_encode_alarms(in, 2, buf, STORE_HEADER_BYTES + 2 * sizeof(alarm_t)));
 }
 
 void test_settings_round_trip_and_invalid(void)

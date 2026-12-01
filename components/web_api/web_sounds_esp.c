@@ -1,5 +1,6 @@
 #include "web_internal.h"
 
+#include <dirent.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -183,6 +184,98 @@ static esp_err_t sound_delete(httpd_req_t *req)
     return httpd_resp_send(req, NULL, 0);
 }
 
+/*
+ * DELETE /api/clipsets/<세트>: 세트 폴더 안의 파일을 모두 지우고 폴더도 지운다.
+ * 지금 시계가 쓰는 세트도 지울 수 있다(그러면 미리 알림은 비프음으로 울린다. 웹이 먼저 확인을 받는다).
+ */
+static esp_err_t clipset_delete(httpd_req_t *req)
+{
+    char enc[AUDIO_NAME_MAX * 3], set[AUDIO_NAME_MAX], dir[AUDIO_PATH_MAX], path[AUDIO_PATH_MAX];
+    const char *p = req->uri + strlen("/api/clipsets/");
+    size_t len = strcspn(p, "?");
+    if (len == 0 || len >= sizeof(enc)) {
+        return web_send_error(req, "400 Bad Request", "bad clip set name");
+    }
+    memcpy(enc, p, len);
+    enc[len] = '\0';
+    if (!web_url_decode(enc, set, sizeof(set)) || !app_clipset_name_ok(set) ||
+        !audio_path_join(dir, sizeof(dir), SD_CLIPS_DIR, set)) {
+        return web_send_error(req, "400 Bad Request", "bad clip set name");
+    }
+    if (!sdcard_ensure_mounted()) {
+        return web_send_error(req, "503 Service Unavailable", "no SD card");
+    }
+    DIR *d = opendir(dir);
+    if (d == NULL) {
+        return web_send_error(req, "404 Not Found", "no such clip set");
+    }
+    bool ok = true;
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL) {
+        if (e->d_type == DT_DIR) {
+            continue;   /* 세트 안에 폴더는 만들지 않는다. 있으면 남겨 두고 rmdir이 실패한다 */
+        }
+        if (!audio_path_join(path, sizeof(path), dir, e->d_name) || unlink(path) != 0) {
+            ok = false;
+        }
+    }
+    closedir(d);
+    if (!ok || rmdir(dir) != 0) {
+        return web_send_error(req, "500 Internal Server Error", "delete failed");
+    }
+    ESP_LOGI(TAG, "deleted clip set %s", set);
+    httpd_resp_set_status(req, "204 No Content");
+    return httpd_resp_send(req, NULL, 0);
+}
+
+/*
+ * GET /api/clipsets/<세트>/<파일>: 테마 안의 클립·노래를 그대로 내려준다(폰에서 들어 보기).
+ * 알람이 울리는 중이어도 SD 읽기만 하므로 막지 않는다.
+ */
+static esp_err_t clipset_file_get(httpd_req_t *req)
+{
+    char enc[AUDIO_NAME_MAX * 3], set[AUDIO_NAME_MAX], name[AUDIO_NAME_MAX], dir[AUDIO_PATH_MAX], path[AUDIO_PATH_MAX];
+    const char *p = req->uri + strlen("/api/clipsets/");
+    const char *slash = strchr(p, '/');
+    size_t end = strcspn(p, "?");
+    if (slash == NULL || (size_t)(slash - p) >= sizeof(enc) || end <= (size_t)(slash - p) + 1 ||
+        end - (size_t)(slash - p) - 1 >= sizeof(enc)) {
+        return web_send_error(req, "400 Bad Request", "bad path");
+    }
+    size_t ls = (size_t)(slash - p);
+    memcpy(enc, p, ls);
+    enc[ls] = '\0';
+    bool ok = web_url_decode(enc, set, sizeof(set)) && app_clipset_name_ok(set);
+    size_t ln = end - ls - 1;
+    memcpy(enc, slash + 1, ln);
+    enc[ln] = '\0';
+    ok = ok && web_url_decode(enc, name, sizeof(name)) && audio_is_mp3_name(name) &&
+         audio_path_join(dir, sizeof(dir), SD_CLIPS_DIR, set) && audio_path_join(path, sizeof(path), dir, name);
+    if (!ok) {
+        return web_send_error(req, "400 Bad Request", "bad path");
+    }
+    if (!sdcard_ensure_mounted()) {
+        return web_send_error(req, "503 Service Unavailable", "no SD card");
+    }
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) {
+        return web_send_error(req, "404 Not Found", "no such file");
+    }
+    httpd_resp_set_type(req, "audio/mpeg");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    static char chunk[UPLOAD_CHUNK];
+    size_t n;
+    esp_err_t r = ESP_OK;
+    while (r == ESP_OK && (n = fread(chunk, 1, sizeof(chunk), f)) > 0) {
+        r = httpd_resp_send_chunk(req, chunk, (ssize_t)n);
+    }
+    fclose(f);
+    if (r == ESP_OK) {
+        r = httpd_resp_send_chunk(req, NULL, 0);
+    }
+    return r;
+}
+
 static esp_err_t sound_preview(httpd_req_t *req)
 {
     char name[AUDIO_NAME_MAX];
@@ -214,6 +307,8 @@ void web_sounds_register(httpd_handle_t server)
         { .uri = "/api/sounds", .method = HTTP_GET, .handler = sounds_get },
         { .uri = "/api/sounds*", .method = HTTP_POST, .handler = sounds_post_router },
         { .uri = "/api/sounds/*", .method = HTTP_DELETE, .handler = sound_delete },
+        { .uri = "/api/clipsets/*", .method = HTTP_DELETE, .handler = clipset_delete },
+        { .uri = "/api/clipsets/*", .method = HTTP_GET, .handler = clipset_file_get },
     };
     for (size_t i = 0; i < sizeof(routes) / sizeof(routes[0]); i++) {
         httpd_register_uri_handler(server, &routes[i]);

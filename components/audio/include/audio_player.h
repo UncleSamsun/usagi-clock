@@ -8,8 +8,8 @@
  * | 상황                                         | 결과                          |
  * |----------------------------------------------|-------------------------------|
  * | STOP                                          | NONE, 클립 번호 0으로         |
- * | ALARM_LOOP, SD 정상, 요청 곡 있음             | SONG(요청 곡)                 |
- * | ALARM_LOOP, 요청 곡 없음/이름 위반, 첫 곡 있음 | SONG(첫 곡)                   |
+ * | ALARM_LOOP, SD 정상, 테마 폴더에 노래 있음    | SONG(테마 노래)               |
+ * | ALARM_LOOP, 테마 노래 없음/이름 위반, 예비 곡 있음 | SONG(/sd/sounds 첫 곡)   |
  * | ALARM_LOOP, SD 없음 또는 곡 없음              | BEEP_LOOP                     |
  * | 곡 재생 중 끝남                               | 같은 SONG(반복)               |
  * | 곡 재생 중 오류                               | BEEP_LOOP(이 회차엔 곡 재시도 안 함) |
@@ -51,8 +51,9 @@ typedef struct {
 /* 결정에 필요한 바깥 상태. audio_esp.c가 채운다 */
 typedef struct {
     bool        sd_ok;
-    bool        song_exists;   /* 요청한 노래 파일이 있는지 */
-    const char *first_song;    /* /sd/sounds 첫 곡 이름, 없으면 NULL */
+    bool        song_exists;   /* PREVIEW: 요청한 노래(/sd/sounds)가 있는지 */
+    const char *theme_song;    /* ALARM_LOOP: 테마 폴더의 노래(song_…) 이름, 없으면 NULL. 명령 이름이 테마 */
+    const char *first_song;    /* /sd/sounds 첫 곡 이름(예비), 없으면 NULL */
     size_t      n_clips;       /* 요청한 클립 세트의 캐시된 클립 수 */
 } play_env_t;
 

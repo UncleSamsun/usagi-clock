@@ -16,13 +16,16 @@ static play_action_t make(play_kind_t kind, uint8_t volume)
     return a;
 }
 
-/* 재생할 곡의 경로를 정한다: 요청 곡 → 첫 곡 → 없음(false) */
+/* 본 알람 노래의 경로를 정한다: 테마(명령 이름, 비면 기본 테마) 폴더의 노래 → /sd/sounds 첫 곡 → 없음(false) */
 static bool pick_song(const audio_cmd_t *cmd, const play_env_t *env, char *path, size_t n)
 {
+    char dir[AUDIO_PATH_MAX];
+    const char *set = cmd->name[0] != '\0' ? cmd->name : CLIPSET_DEFAULT;
     if (!env->sd_ok) {
         return false;
     }
-    if (env->song_exists && audio_path_join(path, n, SD_SOUNDS_DIR, cmd->name)) {
+    if (env->theme_song != NULL && audio_path_join(dir, sizeof(dir), SD_CLIPS_DIR, set) &&
+        audio_path_join(path, n, dir, env->theme_song)) {
         return true;
     }
     if (env->first_song != NULL && audio_path_join(path, n, SD_SOUNDS_DIR, env->first_song)) {

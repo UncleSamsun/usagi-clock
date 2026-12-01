@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-_Static_assert(sizeof(alarm_t) == 128, "alarm_t layout changed: bump STORE_VERSION and add a migration");
+_Static_assert(sizeof(alarm_t) == 32, "alarm_t layout changed: bump STORE_VERSION and add a migration");
 
 uint32_t store_crc32(const uint8_t *p, size_t n)
 {
@@ -88,8 +88,6 @@ bool store_decode_alarms(const uint8_t *in, size_t len, alarm_t *out, size_t *n,
         alarm_t a;
         memcpy(&a, p + i * sizeof(alarm_t), sizeof(alarm_t));
         a.label[sizeof(a.label) - 1] = '\0';        /* 문자열 끝 보장 */
-        a.clipset[sizeof(a.clipset) - 1] = '\0';
-        a.song[sizeof(a.song) - 1] = '\0';
         if (alarm_validate(&a) && a.id != 0) {
             out[(*n)++] = a;
         } else {
@@ -115,6 +113,7 @@ bool store_decode_settings(const uint8_t *in, size_t len, app_settings_t *out)
     app_settings_t s;
     memcpy(&s, p, sizeof(s));
     s.device_name[sizeof(s.device_name) - 1] = '\0';
+    s.clipset[sizeof(s.clipset) - 1] = '\0';
     if (!app_settings_validate(&s)) {
         return false;
     }

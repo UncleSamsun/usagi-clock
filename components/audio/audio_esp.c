@@ -117,7 +117,7 @@ static void load_clipset(const char *set)
     size_t n = sdcard_list_mp3(dir, names, CLIPSET_MAX);
     int64_t t0 = esp_timer_get_time();
     for (size_t i = 0; i < n; i++) {
-        if (!audio_path_join(path, sizeof(path), dir, names[i])) {
+        if (!audio_is_clip_name(names[i]) || !audio_path_join(path, sizeof(path), dir, names[i])) {   /* 테마 노래는 빼고 */
             continue;
         }
         clip_file.io_error = false;
@@ -194,6 +194,17 @@ static void handle_cmd(const audio_cmd_t *cmd)
                               sdcard_file_exists(path);
             if (sdcard_list_mp3(SD_SOUNDS_DIR, first, 1) == 1) {
                 env.first_song = first[0];
+            }
+        }
+        if (env.sd_ok && cmd->op == AUDIO_OP_ALARM_LOOP) {
+            /* 테마 폴더에서 song_로 시작하는 첫 MP3 */
+            static char names[CLIPSET_MAX][AUDIO_NAME_MAX];
+            const char *set = cmd->name[0] != '\0' ? cmd->name : CLIPSET_DEFAULT;
+            size_t n = audio_path_join(path, sizeof(path), SD_CLIPS_DIR, set) ? sdcard_list_mp3(path, names, CLIPSET_MAX) : 0;
+            for (size_t i = 0; i < n && env.theme_song == NULL; i++) {
+                if (audio_is_theme_song(names[i])) {
+                    env.theme_song = names[i];
+                }
             }
         }
     } else if (cmd->op == AUDIO_OP_PRE_TICK) {

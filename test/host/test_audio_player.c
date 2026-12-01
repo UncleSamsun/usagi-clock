@@ -23,46 +23,47 @@ static audio_cmd_t cmd(audio_op_t op, uint8_t vol, const char *name)
     return c;
 }
 
-static const play_env_t ENV_OK = { .sd_ok = true, .song_exists = true, .first_song = "01.mp3", .n_clips = 2 };
+static const play_env_t ENV_OK = { .sd_ok = true, .song_exists = true, .theme_song = "song_a.mp3",
+                                   .first_song = "01.mp3", .n_clips = 2 };
 
-void test_song_plays_requested_file(void)
+/* 본 알람은 테마(클립 세트) 폴더의 노래를 울린다. 명령의 이름은 테마 이름 */
+void test_song_plays_theme_song(void)
 {
-    audio_cmd_t c = cmd(AUDIO_OP_ALARM_LOOP, 70, "a.mp3");
+    audio_cmd_t c = cmd(AUDIO_OP_ALARM_LOOP, 70, "momonga");
     play_action_t a = audio_player_on_cmd(&p, &c, &ENV_OK);
     TEST_ASSERT_EQUAL_INT(PLAY_SONG, a.kind);
-    TEST_ASSERT_EQUAL_STRING("/sd/sounds/a.mp3", a.path);
+    TEST_ASSERT_EQUAL_STRING("/sd/clips/momonga/song_a.mp3", a.path);
     TEST_ASSERT_EQUAL_UINT8(70, a.volume);
 }
 
-/* Review Focus 3: 지정 곡이 없으면 첫 곡 */
+/* Review Focus 3: 테마에 노래가 없으면 /sd/sounds 첫 곡 */
 void test_missing_song_uses_first_song(void)
 {
     play_env_t env = ENV_OK;
-    env.song_exists = false;
-    audio_cmd_t c = cmd(AUDIO_OP_ALARM_LOOP, 70, "gone.mp3");
+    env.theme_song = NULL;
+    audio_cmd_t c = cmd(AUDIO_OP_ALARM_LOOP, 70, "momonga");
     play_action_t a = audio_player_on_cmd(&p, &c, &env);
     TEST_ASSERT_EQUAL_INT(PLAY_SONG, a.kind);
     TEST_ASSERT_EQUAL_STRING("/sd/sounds/01.mp3", a.path);
 
-    /* 규칙 위반 이름은 있다고 해도 쓰지 않는다 */
-    c = cmd(AUDIO_OP_ALARM_LOOP, 70, "../x.mp3");
+    /* 규칙 위반 테마 이름은 노래가 있다고 해도 쓰지 않는다 */
+    c = cmd(AUDIO_OP_ALARM_LOOP, 70, "../x");
     a = audio_player_on_cmd(&p, &c, &ENV_OK);
     TEST_ASSERT_EQUAL_STRING("/sd/sounds/01.mp3", a.path);
 }
 
-void test_empty_song_name_uses_first_song(void)
+/* 테마 이름이 비면 기본 테마(usagi) 폴더 */
+void test_empty_theme_uses_default_theme(void)
 {
-    play_env_t env = ENV_OK;
-    env.song_exists = false;
     audio_cmd_t c = cmd(AUDIO_OP_ALARM_LOOP, 70, "");
-    play_action_t a = audio_player_on_cmd(&p, &c, &env);
-    TEST_ASSERT_EQUAL_STRING("/sd/sounds/01.mp3", a.path);
+    play_action_t a = audio_player_on_cmd(&p, &c, &ENV_OK);
+    TEST_ASSERT_EQUAL_STRING("/sd/clips/usagi/song_a.mp3", a.path);
 }
 
 /* Review Focus 3: 곡이 하나도 없으면 비프 */
 void test_no_songs_uses_beep_loop(void)
 {
-    play_env_t env = { .sd_ok = true, .song_exists = false, .first_song = NULL };
+    play_env_t env = { .sd_ok = true, .song_exists = false, .theme_song = NULL, .first_song = NULL };
     audio_cmd_t c = cmd(AUDIO_OP_ALARM_LOOP, 55, "a.mp3");
     play_action_t a = audio_player_on_cmd(&p, &c, &env);
     TEST_ASSERT_EQUAL_INT(PLAY_BEEP_LOOP, a.kind);
@@ -84,7 +85,7 @@ void test_song_end_loops(void)
     audio_player_on_cmd(&p, &c, &ENV_OK);
     play_action_t a = audio_player_on_end(&p, false);
     TEST_ASSERT_EQUAL_INT(PLAY_SONG, a.kind);
-    TEST_ASSERT_EQUAL_STRING("/sd/sounds/a.mp3", a.path);
+    TEST_ASSERT_EQUAL_STRING("/sd/clips/a.mp3/song_a.mp3", a.path);
 }
 
 /* Review Focus 1: 해독 실패 → 비프로 계속 */
@@ -163,9 +164,9 @@ void test_preview(void)
 int main(void)
 {
     UNITY_BEGIN();
-    RUN_TEST(test_song_plays_requested_file);
+    RUN_TEST(test_song_plays_theme_song);
     RUN_TEST(test_missing_song_uses_first_song);
-    RUN_TEST(test_empty_song_name_uses_first_song);
+    RUN_TEST(test_empty_theme_uses_default_theme);
     RUN_TEST(test_no_songs_uses_beep_loop);
     RUN_TEST(test_sd_missing_uses_beep_loop);
     RUN_TEST(test_song_end_loops);

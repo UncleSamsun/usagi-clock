@@ -13,7 +13,8 @@ app_settings_t app_settings_default(const uint8_t mac[6])
     s.night_brightness = 10;
     s.night_start_min = 23 * 60;   /* 23:00 */
     s.night_end_min = 7 * 60;      /* 07:00 */
-    snprintf(s.device_name, sizeof(s.device_name), "usagi-%02x%02x", mac[4], mac[5]);
+    snprintf(s.device_name, sizeof(s.device_name), "chiikawatch-%02x%02x", mac[4], mac[5]);
+    snprintf(s.clipset, sizeof(s.clipset), "%s", APP_CLIPSET_DEFAULT);
     return s;
 }
 
@@ -36,6 +37,20 @@ bool app_device_name_ok(const char *name)
     return true;
 }
 
+bool app_clipset_name_ok(const char *name)
+{
+    size_t len = 0;
+    while (len <= APP_CLIPSET_MAX && name[len] != '\0') {
+        char c = name[len];
+        bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
+        if (!ok) {
+            return false;
+        }
+        len++;
+    }
+    return len > 0 && len <= APP_CLIPSET_MAX;
+}
+
 static bool in_range(int v, int lo, int hi)
 {
     return v >= lo && v <= hi;
@@ -50,7 +65,7 @@ bool app_settings_validate(const app_settings_t *s)
            in_range(s->day_brightness, APP_BRIGHTNESS_MIN, 100) &&
            in_range(s->night_brightness, APP_BRIGHTNESS_MIN, 100) &&
            s->night_start_min < APP_MINUTES_PER_DAY && s->night_end_min < APP_MINUTES_PER_DAY &&
-           app_device_name_ok(s->device_name);
+           app_device_name_ok(s->device_name) && app_clipset_name_ok(s->clipset);
 }
 
 bool app_night_active(int64_t local_s, uint16_t start_min, uint16_t end_min)

@@ -53,6 +53,8 @@ static uint8_t brightness_fn(int64_t now_local, bool ringing)
 static void ui_decorate(void *p)
 {
     ui_state_t *ui = p;
+    app_settings_t st = app_settings_get();
+    snprintf(ui->nick, sizeof(ui->nick), "%s", st.clipset);   /* 기기 별명 = 클립 세트 */
     net_status_t ns = net_status();
     web_server_set_captive(ns.mode != NET_MODE_STA);   /* 설정 모드일 때만 모르는 경로를 설정 페이지로 */
     if (ns.mode != NET_MODE_STA) {

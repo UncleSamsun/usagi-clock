@@ -106,8 +106,6 @@ bool web_alarm_from_json(const char *json, alarm_t *out, char *err, size_t err_n
 
     static const struct { const char *key; size_t off; size_t cap; } strs[] = {
         { "label", offsetof(alarm_t, label), sizeof(((alarm_t *)0)->label) },
-        { "clipset", offsetof(alarm_t, clipset), sizeof(((alarm_t *)0)->clipset) },
-        { "song", offsetof(alarm_t, song), sizeof(((alarm_t *)0)->song) },
     };
     for (size_t i = 0; i < sizeof(strs) / sizeof(strs[0]); i++) {
         f = get_str(o, strs[i].key, (char *)&a + strs[i].off, strs[i].cap);
@@ -168,6 +166,11 @@ bool web_settings_from_json(const char *json, const app_settings_t *base, app_se
         snprintf(msg, sizeof(msg), "device_name must be a-z, 0-9, '-' (1-24)");
         goto fail;
     }
+    f = get_str(o, "clipset", s.clipset, sizeof(s.clipset));
+    if (f == FIELD_BAD || (f == FIELD_OK && !app_clipset_name_ok(s.clipset))) {
+        snprintf(msg, sizeof(msg), "clipset must be a-z, 0-9, '-', '_' (1-31)");
+        goto fail;
+    }
     if (!app_settings_validate(&s)) {
         snprintf(msg, sizeof(msg), "invalid settings");
         goto fail;
@@ -195,8 +198,6 @@ static cJSON *alarm_obj(const alarm_t *a)
     cJSON_AddNumberToObject(o, "pre_volume", a->pre_volume);
     cJSON_AddNumberToObject(o, "main_volume", a->main_volume);
     cJSON_AddStringToObject(o, "label", a->label);
-    cJSON_AddStringToObject(o, "clipset", a->clipset);
-    cJSON_AddStringToObject(o, "song", a->song);
     return o;
 }
 
@@ -239,6 +240,7 @@ size_t web_settings_to_json(const app_settings_t *s, char *out, size_t n)
     cJSON_AddNumberToObject(o, "night_start_min", s->night_start_min);
     cJSON_AddNumberToObject(o, "night_end_min", s->night_end_min);
     cJSON_AddStringToObject(o, "device_name", s->device_name);
+    cJSON_AddStringToObject(o, "clipset", s->clipset);
     return print_into(o, out, n);
 }
 

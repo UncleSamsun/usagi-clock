@@ -69,6 +69,19 @@ void test_sort_names(void)
     TEST_ASSERT_EQUAL_STRING("10_x.mp3", names[2]);
 }
 
+/* 클립 세트 폴더 안: song_로 시작하는 MP3는 테마 노래, 나머지 MP3는 클립 */
+void test_theme_song_and_clip_names(void)
+{
+    TEST_ASSERT_TRUE(audio_is_theme_song("song_jingle.mp3"));
+    TEST_ASSERT_TRUE(audio_is_theme_song("song_.mp3"));
+    TEST_ASSERT_FALSE(audio_is_theme_song("01_u.mp3"));
+    TEST_ASSERT_FALSE(audio_is_theme_song("song_x.wav"));
+    TEST_ASSERT_FALSE(audio_is_theme_song("Song_x.mp3"));
+    TEST_ASSERT_TRUE(audio_is_clip_name("01_u.mp3"));
+    TEST_ASSERT_FALSE(audio_is_clip_name("song_jingle.mp3"));
+    TEST_ASSERT_FALSE(audio_is_clip_name("notes.txt"));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -78,5 +91,6 @@ int main(void)
     RUN_TEST(test_path_join);
     RUN_TEST(test_is_mp3_name);
     RUN_TEST(test_sort_names);
+    RUN_TEST(test_theme_song_and_clip_names);
     return UNITY_END();
 }

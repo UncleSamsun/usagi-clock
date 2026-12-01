@@ -30,6 +30,7 @@ typedef struct {
     ui_wifi_t wifi;
     char      line1[40];          /* SETUP: 안내 문구(SSID 등) */
     char      line2[40];
+    char      nick[32];           /* 기기 별명(= 클립 세트 이름). 비면 제품 이름 */
 } ui_state_t;
 
 typedef struct { int sclk, mosi, miso, cs, dc, rst, bl; } display_ui_pins_t;
