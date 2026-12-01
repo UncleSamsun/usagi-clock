@@ -7,7 +7,7 @@ managed_components/
 # PC 테스트 빌드
 build-host/
 
-# 캐릭터 이미지·음성 등 저작물은 저장소에 넣지 않는다(SD 카드로만 넣음)
+# 개인 자료와 SD카드 작업 폴더. 기본 음원은 assets/sd/에 커밋한다(2026-12-01 결정)
 assets/private/
 sdcard/
 
