@@ -1,14 +1,16 @@
 #!/bin/bash
-# 원본 영상에서 "우! 나!" 클립 세트와 알람 노래 후보를 잘라 SD카드 폴더 구조(assets/sd)로 만든다.
-# 사용: tools/make_clips.sh <원본 영상> [출력 폴더, 기본 assets/sd]
+# 원본 영상에서 "우! 나!" 클립 세트와 알람 노래 후보를 잘라 SD카드 폴더 구조(assets/sd)로 만들고,
+# 영상 속 "우"·"나" 12개를 모두 후보 클립(assets/candidates)으로 만든다.
+# 사용: tools/make_clips.sh <원본 영상> [SD 출력 폴더, 기본 assets/sd] [후보 출력 폴더, 기본 assets/candidates]
 # 필요: ffmpeg, python3
 # 규격: 클립은 모노 22,050Hz 64kbps, 노래는 모노 44.1kHz 128kbps. 최고점 -1dBFS로 맞춘다.
 set -e
 SRC=${1:?원본 영상 경로를 주세요}
 OUT=${2:-"$(dirname "$0")/../assets/sd"}
+CAND=${3:-"$(dirname "$0")/../assets/candidates"}
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
-mkdir -p "$OUT/clips/default" "$OUT/sounds"
+mkdir -p "$OUT/clips/default" "$OUT/sounds" "$CAND"
 
 ffmpeg -nostdin -v error -y -i "$SRC" -vn -ac 1 -ar 22050 "$W/full.wav"
 
@@ -32,8 +34,30 @@ clip() {
     echo "$(basename "$out")  ${s}~${e}s  +${gain}dB"
 }
 
-# 영상 1.8~12.8초에 "우"(짧은 소리)와 "나"(긴 소리)가 1초 간격으로 번갈아 12번 나온다.
-# 그중 음량이 고르고 잡음이 적은 3번째 "우"와 4번째 "나"를 기본 세트로 쓴다(2026-12-01 들어 보고 확인).
+# 영상 1.8~12.8초에 "우"(짧은 소리)와 "나"(긴 소리)가 1초 간격으로 번갈아 12번 나온다(-24dB 기준 구간).
+# 후보 이름: u_<번호>_<시작초>s.mp3, na_<번호>_<시작초>s.mp3. 클립 세트를 바꾸려면 원하는 두 개를
+# SD카드 /clips/<세트 이름>/에 01_…, 02_… 순서로 이름 붙여 넣는다.
+SEGS="1.849 1.997
+2.831 3.016
+3.866 4.019
+4.852 5.037
+5.891 6.047
+6.785 6.970
+7.765 7.917
+8.615 8.800
+9.739 9.892
+10.637 10.821
+11.686 11.839
+12.657 12.842"
+i=0
+while read -r s e; do
+    i=$((i + 1))
+    k=$(( (i + 1) / 2 ))
+    if (( i % 2 == 1 )); then name="u_$k"; else name="na_$k"; fi
+    clip "$s" "$e" "$CAND/${name}_${s}s.mp3"
+done <<< "$SEGS"
+
+# 기본 세트: 음량이 고르고 잡음이 적은 3번째 "우"(u_2)와 4번째 "나"(na_2). 2026-12-01 들어 보고 확인
 clip 3.866 4.019 "$OUT/clips/default/01_u.mp3"
 clip 4.852 5.037 "$OUT/clips/default/02_na.mp3"
 
