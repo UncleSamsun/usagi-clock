@@ -59,16 +59,26 @@ static int peak(const int16_t *b, size_t n)
 void setUp(void) {}
 void tearDown(void) {}
 
+/*
+ * MP3 인코더는 앞에 지연(약 1,100샘플)을, 끝에 프레임을 채우는 여유를 붙인다. minimp3는 이를 잘라내지 않으므로
+ * 샘플 수는 "원래 길이 ~ 원래 길이 + 프레임 4개(4×1152)" 사이로 본다.
+ * 음 높이는 앞 4096샘플(지연 구간)을 건너뛴 뒤 0.5초 동안 음→양 교차 횟수로 잰다(= 주파수의 절반).
+ */
+#define ENCODER_SLACK (4 * 1152)
+#define SKIP 4096
+
 void test_mono_44k_one_second(void)
 {
     int rate = 0;
     size_t n = decode("tone440_44k_mono.mp3", &rate);
     TEST_ASSERT_EQUAL_INT(44100, rate);
-    TEST_ASSERT_TRUE(n >= 44100 && n <= 47000);
+    TEST_ASSERT_TRUE(n >= 44100 && n <= 44100 + ENCODER_SLACK);
     TEST_ASSERT_EQUAL_INT(MP3_EOF, mp3_stream_status(&s));
-    TEST_ASSERT_INT_WITHIN(5, 440, crossings(pcm, 44100));
+    TEST_ASSERT_INT_WITHIN(3, 220, crossings(pcm + SKIP, 22050));
 }
 
+/* ffmpeg는 모노 사인파를 스테레오로 만들 때 채널마다 -3dB(약 71%)로 나눈다.
+ * 그래서 (L+R)/2로 섞은 결과는 모노 파일의 60~110% 사이면 맞다 */
 void test_stereo_with_id3_downmixed(void)
 {
     int rate = 0;
@@ -76,9 +86,10 @@ void test_stereo_with_id3_downmixed(void)
     int mono_peak = peak(pcm, 44100);
     size_t n = decode("tone440_44k_stereo_id3.mp3", &rate);
     TEST_ASSERT_EQUAL_INT(44100, rate);
-    TEST_ASSERT_TRUE(n >= 44100 && n <= 47000);
+    TEST_ASSERT_TRUE(n >= 44100 && n <= 44100 + ENCODER_SLACK);
+    TEST_ASSERT_INT_WITHIN(3, 220, crossings(pcm + SKIP, 22050));
     int p = peak(pcm, 44100);
-    TEST_ASSERT_TRUE(p >= mono_peak * 8 / 10 && p <= mono_peak * 12 / 10);
+    TEST_ASSERT_TRUE(p >= mono_peak * 6 / 10 && p <= mono_peak * 11 / 10);
 }
 
 void test_other_sample_rate(void)
@@ -86,8 +97,8 @@ void test_other_sample_rate(void)
     int rate = 0;
     size_t n = decode("tone1k_22k_mono_2s.mp3", &rate);
     TEST_ASSERT_EQUAL_INT(22050, rate);
-    TEST_ASSERT_TRUE(n >= 44100 && n <= 47000);
-    TEST_ASSERT_INT_WITHIN(5, 1000, crossings(pcm, 22050));
+    TEST_ASSERT_TRUE(n >= 44100 && n <= 44100 + ENCODER_SLACK);
+    TEST_ASSERT_INT_WITHIN(3, 500, crossings(pcm + SKIP, 11025));
 }
 
 int main(void)
