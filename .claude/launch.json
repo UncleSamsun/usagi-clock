@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web-preview",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/web_preview.mjs", "8080"],
+      "port": 8080
+    }
+  ]
+}
