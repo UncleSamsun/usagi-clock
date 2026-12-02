@@ -10,6 +10,7 @@ static const char *TAG = "alac";
 static void *s_dec;
 static uint8_t s_cookie[24];
 static bool s_first_ok;
+static uint32_t s_fail_run;   /* 연속 실패. 경고는 처음과 500번마다만(검토 지적 3: 우선순위 10 작업의 로그 홍수 방지) */
 
 esp_err_t alac_dec_open(const uint8_t cookie[24])
 {
@@ -24,6 +25,7 @@ esp_err_t alac_dec_open(const uint8_t cookie[24])
         return ESP_FAIL;
     }
     s_first_ok = false;
+    s_fail_run = 0;
     return ESP_OK;
 }
 
@@ -37,11 +39,12 @@ size_t alac_dec_decode(const uint8_t *in, size_t len, int16_t *out, size_t out_f
     esp_audio_dec_info_t info = { 0 };
     esp_audio_err_t r = esp_alac_dec_decode(s_dec, &raw, &frame, &info);
     if (r != ESP_AUDIO_ERR_OK) {
-        if (!s_first_ok) {
-            ESP_LOGW(TAG, "decode failed: %d (len %u)", (int)r, (unsigned)len);
+        if (s_fail_run++ % 500 == 0) {
+            ESP_LOGW(TAG, "decode failed: %d (len %u, %lu in a row)", (int)r, (unsigned)len, (unsigned long)s_fail_run);
         }
         return 0;
     }
+    s_fail_run = 0;
     if (!s_first_ok) {
         s_first_ok = true;
         ESP_LOGI(TAG, "first frame: %u Hz, %u ch, %u bit, %u bytes", (unsigned)info.sample_rate,

@@ -91,3 +91,11 @@ void raop_jitter_flush(raop_jitter_t *j)
     j->head = 0;
     j->top = 0;
 }
+
+void raop_jitter_anchor(raop_jitter_t *j, uint16_t seq)
+{
+    clear_slots(j);
+    j->anchored = true;
+    j->head = seq;
+    j->top = seq;
+}

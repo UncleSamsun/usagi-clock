@@ -310,6 +310,38 @@ void test_reannounce_while_playing(void)
     TEST_ASSERT_EQUAL_INT(RAOP_ANNOUNCED, s_s.state);
 }
 
+/* 검토 지적 2: ANNOUNCE 뒤에 알람 회차가 시작되면 SETUP·RECORD도 거절 */
+void test_setup_record_while_alarm(void)
+{
+    announce_ok();
+    s_env.alarm_busy = true;
+    TEST_ASSERT_EQUAL_UINT32(0, send_req(SETUP_REQ));
+    TEST_ASSERT_EQUAL_INT(453, code());
+    s_env.alarm_busy = false;
+    send_req(SETUP_REQ);
+    s_env.alarm_busy = true;
+    TEST_ASSERT_EQUAL_UINT32(0, send_req(RECORD_REQ));
+    TEST_ASSERT_EQUAL_INT(453, code());
+    TEST_ASSERT_EQUAL_INT(RAOP_READY, s_s.state);
+}
+
+/* 검토 지적 1: RECORD·FLUSH의 RTP-Info seq가 시작점이 된다 */
+void test_rtp_info_start_seq(void)
+{
+    announce_ok();
+    send_req(SETUP_REQ);
+    send_req(RECORD_REQ);   /* RTP-Info: seq=100;rtptime=0 */
+    TEST_ASSERT_TRUE(s_s.has_start_seq);
+    TEST_ASSERT_EQUAL_UINT16(100, s_s.start_seq);
+    send_req("FLUSH rtsp://x/1 RTSP/1.0\r\nCSeq: 7\r\nRTP-Info: rtptime=5;seq=65535\r\n\r\n");
+    TEST_ASSERT_TRUE(s_s.has_start_seq);
+    TEST_ASSERT_EQUAL_UINT16(65535, s_s.start_seq);
+    send_req("FLUSH rtsp://x/1 RTSP/1.0\r\nCSeq: 8\r\n\r\n");
+    TEST_ASSERT_FALSE(s_s.has_start_seq);
+    send_req("FLUSH rtsp://x/1 RTSP/1.0\r\nCSeq: 9\r\nRTP-Info: seq=;rtptime=1\r\n\r\n");
+    TEST_ASSERT_FALSE(s_s.has_start_seq);
+}
+
 void test_unknown_method(void)
 {
     TEST_ASSERT_EQUAL_UINT32(0, send_req("POST /fp-setup RTSP/1.0\r\nCSeq: 2\r\n\r\n"));
@@ -341,6 +373,8 @@ int main(void)
     RUN_TEST(test_record_before_setup);
     RUN_TEST(test_setup_without_transport);
     RUN_TEST(test_reannounce_while_playing);
+    RUN_TEST(test_setup_record_while_alarm);
+    RUN_TEST(test_rtp_info_start_seq);
     RUN_TEST(test_unknown_method);
     RUN_TEST(test_missing_cseq);
     return UNITY_END();

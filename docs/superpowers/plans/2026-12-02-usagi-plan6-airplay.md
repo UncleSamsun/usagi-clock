@@ -28,6 +28,12 @@
 >   - `esp_audio_codec`(2.6.2)를 더하자 의존성이 다시 풀리면서 LVGL이 9.6으로 올라가 설정 경고(-Werror)로 빌드가 멈췄다. `display_ui`에서 `lvgl/lvgl: "~9.5.0"`로 고정했다.
 >   - AirPlay 큰 버퍼는 `EXT_RAM_BSS_ATTR`로 PSRAM에 둔다(`CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y`). 내부 RAM 사용 19KB → 0.8KB.
 >   - Docker 빌드 폴더는 `build-docker/`(`idf.py -B build-docker build`). 펌웨어 1.82MB(OTA 슬롯의 43%), 경고 0.
+> - **전체 검토 반영 (2026-12-02):** 큰 문제 없음(알람을 늦추는 경로 없음). 지적 5개를 고쳤다.
+>   1. 엉뚱한 RTP 패킷이 지터 버퍼 시작점이 되면 몇 분간 무음 → UDP는 RTSP 상대 IP에서 온 것만 받고, RECORD·FLUSH의 `RTP-Info: seq=`를 시작점으로(`raop_jitter_anchor`), 재생 전 늦은 패킷이 64개 연달아 오면 다시 잡는다.
+>   2. ANNOUNCE 뒤 알람 회차가 시작되면 SETUP·RECORD도 453.
+>   3. ALAC 해독 실패 경고를 처음과 500번마다만(우선순위 10 작업의 로그 홍수 방지).
+>   4. 마지막 패킷 시각을 32비트 ms 틱으로(64비트 값이 작업 사이에서 찢어지지 않게).
+>   5. RTSP 연결에 TCP keepalive(30초 뒤 5초 간격 6번): 아이폰이 사라지면 1분 안에 끊긴다.
 > - 남은 것: Task 9 실기(집, 아이폰). 특히 ALAC 쿠키 형식, mDNS 목록 노출, PSA 서명이 아이폰에 받아들여지는지.
 
 ## Global Constraints

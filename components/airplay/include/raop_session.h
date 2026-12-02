@@ -13,6 +13,7 @@
  * | ANNOUNCE      | SDP 오류·키 풀기 실패   | 400  |                | 그대로 |
  * | ANNOUNCE      | ALAC 44.1k/16/2 아님    | 415  |                | 그대로 |
  * | ANNOUNCE      | 성공                    | 200  | 재생 중이었으면 END | ANNOUNCED |
+ * | SETUP·RECORD  | 알람 회차 중            | 453  |                | 그대로 |
  * | SETUP         | ANNOUNCED 아님          | 455  |                | 그대로 |
  * | SETUP         |                         | 200  | OPEN_UDP       | READY |
  * | RECORD        | READY·PLAYING 아님      | 455  |                | 그대로 |
@@ -21,7 +22,7 @@
  * | FLUSH         |                         | 200  | FLUSH          | 그대로 |
  * | TEARDOWN      |                         | 200  | END, CLOSE     | IDLE |
  * | 그 밖         |                         | 501  |                | 그대로 |
- * CSeq가 없으면 400.
+ * CSeq가 없으면 400. RECORD·FLUSH의 "RTP-Info: seq=N"은 start_seq로 남긴다.
  */
 
 #include <stdbool.h>
@@ -70,6 +71,8 @@ typedef struct {
     uint8_t      cookie[24];          /* ALAC 해독기 설정 */
     uint16_t     client_control_port; /* 재전송 요청을 보낼 아이폰 쪽 포트 */
     uint8_t      volume;              /* 0..100, 처음 RAOP_VOLUME_DEFAULT */
+    bool         has_start_seq;       /* RECORD·FLUSH에 RTP-Info: seq=가 있었는지 */
+    uint16_t     start_seq;           /* 그 번호부터 받는다(그 전 번호는 버림) */
 } raop_session_t;
 
 void     raop_session_init(raop_session_t *s);

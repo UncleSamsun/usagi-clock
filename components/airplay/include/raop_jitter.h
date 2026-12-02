@@ -43,6 +43,8 @@ jit_put_t raop_jitter_put(raop_jitter_t *j, uint16_t seq, const uint8_t *data, s
 jit_get_t raop_jitter_get(raop_jitter_t *j, uint8_t *out, size_t cap, size_t *len);
 uint16_t  raop_jitter_span(const raop_jitter_t *j);   /* top - head (빈 칸 포함) */
 void      raop_jitter_flush(raop_jitter_t *j);        /* 모두 비우고 다음 패킷에서 다시 시작 */
+/* 모두 비우고 seq부터 받는다(RECORD·FLUSH의 RTP-Info seq). 그보다 앞선 번호는 JIT_LATE */
+void      raop_jitter_anchor(raop_jitter_t *j, uint16_t seq);
 
 #ifdef __cplusplus
 }

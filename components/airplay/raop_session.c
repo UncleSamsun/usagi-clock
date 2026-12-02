@@ -36,6 +36,25 @@ static uint16_t param_u16(const char *v, size_t n, const char *key)
     return 0;
 }
 
+/* "RTP-Info: seq=N;rtptime=…"의 N */
+static void take_start_seq(raop_session_t *s, const rtsp_req_t *req)
+{
+    size_t n = 0;
+    const char *v = rtsp_header(req, "RTP-Info", &n);
+    s->has_start_seq = false;
+    if (v == NULL) {
+        return;
+    }
+    for (size_t i = 0; i + 4 <= n; i++) {
+        if ((i == 0 || v[i - 1] == ';' || v[i - 1] == ' ') && memcmp(v + i, "seq=", 4) == 0 && i + 4 < n &&
+            v[i + 4] >= '0' && v[i + 4] <= '9') {
+            s->start_seq = param_u16(v + i, n - i, "seq=");
+            s->has_start_seq = true;
+            return;
+        }
+    }
+}
+
 /* Apple-Challenge → Apple-Response 헤더 줄. 실패면 false(헤더 없이 응답) */
 static bool apple_response(const char *chal, size_t chal_len, const raop_env_t *env, const raop_crypto_t *c,
                            char *line, size_t cap)
@@ -146,6 +165,8 @@ uint32_t raop_session_handle(raop_session_t *s, const rtsp_req_t *req, const rao
         }
     } else if (method_is(req, "ANNOUNCE")) {
         code = do_announce(s, req, env, c, &act);
+    } else if ((method_is(req, "SETUP") || method_is(req, "RECORD")) && env->alarm_busy) {
+        code = 453;   /* ANNOUNCE 뒤에 알람 회차가 시작됐다(설계 4.2) */
     } else if (method_is(req, "SETUP")) {
         if (s->state != RAOP_ANNOUNCED) {
             code = 455;
@@ -166,6 +187,7 @@ uint32_t raop_session_handle(raop_session_t *s, const rtsp_req_t *req, const rao
             code = 455;
         } else {
             snprintf(extra, sizeof(extra), "Audio-Latency: 88200\r\n");
+            take_start_seq(s, req);
             s->state = RAOP_PLAYING;
             act |= RAOP_ACT_START;
         }
@@ -174,6 +196,7 @@ uint32_t raop_session_handle(raop_session_t *s, const rtsp_req_t *req, const rao
     } else if (method_is(req, "GET_PARAMETER")) {
         /* 200, 본문 없음 */
     } else if (method_is(req, "FLUSH")) {
+        take_start_seq(s, req);
         act |= RAOP_ACT_FLUSH;
     } else if (method_is(req, "TEARDOWN")) {
         snprintf(extra, sizeof(extra), "Connection: close\r\n");

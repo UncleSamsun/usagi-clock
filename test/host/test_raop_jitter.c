@@ -162,6 +162,20 @@ void test_jitter_flush(void)
     expect_got(500);
 }
 
+/* 검토 지적 1: RTP-Info seq로 시작점을 정하면 그 전(다른 아이폰의 남은 패킷 등)은 버린다 */
+void test_jitter_anchor(void)
+{
+    put(40000, NULL, NULL);   /* 엉뚱한 패킷이 먼저 와도 */
+    raop_jitter_anchor(&s_j, 100);
+    TEST_ASSERT_EQUAL_UINT16(0, raop_jitter_span(&s_j));
+    TEST_ASSERT_EQUAL_INT(JIT_EMPTY, get_kind());
+    TEST_ASSERT_EQUAL_INT(JIT_LATE, put(99, NULL, NULL));
+    uint16_t gc = 9;
+    TEST_ASSERT_EQUAL_INT(JIT_STORED, put(100, NULL, &gc));
+    TEST_ASSERT_EQUAL_UINT16(0, gc);
+    expect_got(100);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -175,5 +189,6 @@ int main(void)
     RUN_TEST(test_jitter_too_big);
     RUN_TEST(test_jitter_get_small_cap_is_missing);
     RUN_TEST(test_jitter_flush);
+    RUN_TEST(test_jitter_anchor);
     return UNITY_END();
 }

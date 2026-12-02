@@ -30,7 +30,8 @@ static const char *TAG = "airplay";
 #define RX_BUF         4096
 #define TX_BUF         2048
 #define TICK_MS        200
-#define IDLE_US        (10 * 1000000LL)   /* 10초 넘게 소리 패킷이 없으면 "쉬는 중"(설계 4.2) */
+#define IDLE_MS        10000              /* 10초 넘게 소리 패킷이 없으면 "쉬는 중"(설계 4.2) */
+#define LATE_RUN_MAX   64                 /* 재생 전 늦은 패킷이 연달아 이만큼 오면 시작점을 버리고 다시 */
 #define STATS_US       (10 * 1000000LL)
 #define RESEND_MAX_GAP 128                 /* 이보다 큰 구멍은 재전송을 청하지 않는다 */
 #define RTSP_STACK     8192
@@ -62,7 +63,8 @@ static volatile bool s_enabled = true;
 static volatile bool s_preempted;
 static volatile bool s_active;
 static volatile bool s_mdns_dirty = true;
-static volatile int64_t s_last_pkt_us;
+static volatile uint32_t s_last_pkt_ms;   /* 32비트 틱(ms): 작업 사이에서 찢어지지 않게 */
+static uint32_t s_late_run;                /* UDP 작업만 */
 static bool s_recording;                   /* RTSP 작업: RECORD 이후 */
 static char s_nick[32] = "usagi";
 static bool s_mdns_added;
@@ -148,6 +150,19 @@ static void end_stream(void)
     power_save_restore();
 }
 
+static uint32_t now_ms(void) { return (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS); }
+
+/* RECORD·FLUSH의 RTP-Info seq부터 받는다. 없으면 다음에 온 패킷부터(검토 지적 1). s_lock 안에서 */
+static void start_at(const raop_session_t *sess)
+{
+    if (sess->has_start_seq) {
+        raop_jitter_anchor(&s_jit, sess->start_seq);
+    } else {
+        raop_jitter_flush(&s_jit);
+    }
+    s_late_run = 0;
+}
+
 static void apply_actions(uint32_t act, const raop_session_t *sess, const struct sockaddr_in6 *peer)
 {
     if (act & RAOP_ACT_END) {
@@ -171,7 +186,10 @@ static void apply_actions(uint32_t act, const raop_session_t *sess, const struct
     }
     if (act & RAOP_ACT_START) {
         s_recording = true;
-        s_last_pkt_us = esp_timer_get_time();
+        s_last_pkt_ms = now_ms();
+        lock();
+        start_at(sess);
+        unlock();
         audio_cmd_t cmd = { .op = AUDIO_OP_STREAM };
         audio_post(&cmd);
         power_save_off();
@@ -180,7 +198,7 @@ static void apply_actions(uint32_t act, const raop_session_t *sess, const struct
     }
     if (act & RAOP_ACT_FLUSH) {
         lock();
-        raop_jitter_flush(&s_jit);
+        start_at(sess);
         s_st.playing = false;
         unlock();
     }
@@ -293,6 +311,12 @@ static void rtsp_task(void *arg)
                     close_conn(&conn);
                 }
                 conn = c;
+                /* 아이폰이 연결을 닫지 않고 Wi-Fi에서 사라져도 1분 안에 끊는다(검토 지적 5) */
+                int on = 1, idle = 30, intvl = 5, cnt = 6;
+                setsockopt(conn, SOL_SOCKET, SO_KEEPALIVE, &on, sizeof(on));
+                setsockopt(conn, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
+                setsockopt(conn, IPPROTO_TCP, TCP_KEEPINTVL, &intvl, sizeof(intvl));
+                setsockopt(conn, IPPROTO_TCP, TCP_KEEPCNT, &cnt, sizeof(cnt));
                 rx_len = 0;
                 raop_session_init(&sess);
                 local_addr(conn, &env);
@@ -368,7 +392,7 @@ static void rtsp_task(void *arg)
         }
         int64_t now = esp_timer_get_time();
         if (s_recording) {
-            bool idle = now - s_last_pkt_us > IDLE_US;
+            bool idle = (uint32_t)(now_ms() - s_last_pkt_ms) > IDLE_MS;
             if (idle && s_active) {
                 s_active = false;
                 power_save_restore();
@@ -391,7 +415,7 @@ static void rtsp_task(void *arg)
 
 /* ===== UDP 작업 ===== */
 
-static void handle_audio(const rtp_pkt_t *p, bool resent)
+static void handle_audio(const rtp_pkt_t *p, bool resent, const struct sockaddr_in6 *from)
 {
     EXT_RAM_BSS_ATTR static uint8_t payload[RAOP_JIT_SLOT_BYTES];
     if (p->payload_len > sizeof(payload)) {
@@ -407,7 +431,8 @@ static void handle_audio(const rtp_pkt_t *p, bool resent)
     s_st.key_new = false;
     struct sockaddr_in6 ctrl = s_st.peer_ctrl;
     unlock();
-    if (!on) {
+    /* 이 세션의 아이폰이 보낸 것만(바꿔 탄 다른 아이폰의 남은 패킷·엉뚱한 패킷은 버림, 검토 지적 1) */
+    if (!on || memcmp(&from->sin6_addr, &ctrl.sin6_addr, sizeof(ctrl.sin6_addr)) != 0) {
         return;
     }
     if (key_new) {
@@ -420,8 +445,15 @@ static void handle_audio(const rtp_pkt_t *p, bool resent)
     uint16_t gap_first = 0, gap_count = 0;
     lock();
     jit_put_t r = raop_jitter_put(&s_jit, p->seq, payload, p->payload_len, &gap_first, &gap_count);
+    /* 안전망: 재생 전에 늦은 패킷만 연달아 오면 시작점이 틀린 것이다. 비우고 다음 패킷부터 */
+    s_late_run = (r == JIT_LATE && !s_st.playing) ? s_late_run + 1 : 0;
+    if (s_late_run >= LATE_RUN_MAX) {
+        raop_jitter_flush(&s_jit);
+        s_late_run = 0;
+        ESP_LOGW(TAG, "start point looked wrong: re-anchoring");
+    }
     unlock();
-    s_last_pkt_us = esp_timer_get_time();
+    s_last_pkt_ms = now_ms();
     s_n_packets++;
     if (r == JIT_LATE) {
         s_n_late++;
@@ -457,14 +489,16 @@ static void udp_task(void *arg)
             if (!FD_ISSET(s_udp[i], &rd)) {
                 continue;
             }
-            int n = recv(s_udp[i], buf, sizeof(buf), 0);
+            struct sockaddr_in6 from = { 0 };
+            socklen_t flen = sizeof(from);
+            int n = recvfrom(s_udp[i], buf, sizeof(buf), 0, (struct sockaddr *)&from, &flen);
             if (n <= 0 || i == SOCK_TIMING) {
                 continue;   /* 타이밍은 받아서 버린다(정확한 동기화는 비목표) */
             }
             rtp_pkt_t p;
             rtp_kind_t k = raop_rtp_parse(buf, (size_t)n, &p);
             if (k == RTP_AUDIO || k == RTP_RESENT_AUDIO) {
-                handle_audio(&p, k == RTP_RESENT_AUDIO);
+                handle_audio(&p, k == RTP_RESENT_AUDIO, &from);
             }
         }
     }
