@@ -112,6 +112,11 @@ bool store_decode_settings(const uint8_t *in, size_t len, app_settings_t *out)
     }
     app_settings_t s;
     memcpy(&s, p, sizeof(s));
+    /* 계획 6 이전에는 airplay_disabled 자리가 구조체 끝 패딩이었다(크기 72 그대로).
+       그 바이트가 0·1이 아니면 예전 저장값으로 보고 AirPlay 켜짐으로 읽는다 */
+    if (s.airplay_disabled > 1) {
+        s.airplay_disabled = 0;
+    }
     s.device_name[sizeof(s.device_name) - 1] = '\0';
     s.clipset[sizeof(s.clipset) - 1] = '\0';
     if (!app_settings_validate(&s)) {

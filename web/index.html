@@ -138,8 +138,11 @@
           <input name="device_name" type="text" pattern="[a-z0-9-]{1,24}" maxlength="24" placeholder="주소: 이름.local"
             autocapitalize="off" autocorrect="off" spellcheck="false">
         </label>
-      </div>
-      <input type="hidden" name="night_start">
+        <label class="grow">
+          <span class="grow-label">AirPlay 스피커</span>
+          <input name="airplay" type="checkbox" class="switch" role="switch">
+        </label>
+      </div>      <input type="hidden" name="night_start">
       <input type="hidden" name="night_end">
       <input type="hidden" name="snooze_min">
       <input type="hidden" name="long_press_s">

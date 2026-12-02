@@ -262,6 +262,10 @@ dialog.sheet::-webkit-scrollbar { display: none; }
   gap: 12px; width: 100%; min-height: 48px; padding: 0 14px; margin: 0; border: 0; background: none;
   color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
 .grow-label { flex: none; color: var(--text); }
+/* 줄 안의 스위치는 입력칸 규칙(flex 1, 배경 없음)을 받지 않는다 */
+#tab-settings .group .grow input.switch { flex: none; width: 51px; min-height: 31px; height: 31px; background: var(--line); }
+#tab-settings .group .grow input.switch:checked { background: var(--accent); }
+#tab-settings .group label.grow:has(.switch) { min-height: 48px; }   /* 다른 줄과 같은 높이 */
 .group .grow input { flex: 1; min-width: 0; min-height: 46px; border: 0; background: none; padding: 0;
   text-align: right; color: var(--text); font: inherit; font-size: 14px; outline: none; }
 .group .grow input::placeholder { color: var(--muted); }

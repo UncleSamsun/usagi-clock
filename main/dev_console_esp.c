@@ -6,6 +6,7 @@
 #include <string.h>
 #include <sys/time.h>
 
+#include "airplay.h"
 #include "alarm_core.h"
 #include "alarm_service_esp.h"
 #include "app_config.h"
@@ -130,6 +131,14 @@ static int cmd_clipset(int argc, char **argv)
  * alarm add <id> <HH:MM> <days_hex> <pre_min> [label]   예) alarm add 1 07:00 1f 5 work
  * alarm del <id> | alarm clear | alarm on <id> | alarm off <id>
  */
+static int cmd_airplay(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+    airplay_print_status();
+    return 0;
+}
+
 static int cmd_alarm(int argc, char **argv)
 {
     size_t n = alarm_service_get_alarms(s_list, ALARM_MAX);
@@ -213,6 +222,7 @@ void dev_console_start(void)
         { .command = "settime", .help = "set time: settime <utc_epoch>", .func = cmd_settime },
         { .command = "time", .help = "show current time", .func = cmd_time },
         { .command = "alarm", .help = "alarm list|add|del|on|off|clear", .func = cmd_alarm },
+        { .command = "airplay", .help = "show AirPlay status and buffer stats", .func = cmd_airplay },
         { .command = "clipset", .help = "show or set this clock's clip set (nickname): clipset [name]", .func = cmd_clipset },
     };
     for (size_t i = 0; i < sizeof(cmds) / sizeof(cmds[0]); i++) {

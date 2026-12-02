@@ -30,6 +30,8 @@ typedef struct {
     char     device_name[APP_DEVICE_NAME_MAX + 1];
     /* 이 기기의 미리 알림 클립 세트(SD /clips/<이름>). 화면과 웹에서 기기 별명으로도 쓴다 */
     char     clipset[APP_CLIPSET_MAX + 1];
+    /* AirPlay 스피커 모드(계획 6). 0 켜짐(기본), 1 꺼짐. 예전 구조체 끝 패딩 자리라 크기가 그대로다 */
+    uint8_t  airplay_disabled;
 } app_settings_t;
 
 /* 범위 [제안] */

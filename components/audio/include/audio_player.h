@@ -18,6 +18,10 @@
  * | 클립·비프 틱·확인음·미리 듣기 끝              | NONE                          |
  * | CONFIRM                                       | CONFIRM                       |
  * | PREVIEW, 곡 있음                              | PREVIEW(10초, 반복 없음)      |
+ * | STREAM, 지금 NONE·STREAM                      | STREAM(AirPlay)               |
+ * | STREAM, 다른 소리 재생 중                     | 명령 무시(audio_player_stream_allowed=false) |
+ * | STREAM 재생 중 다른 명령                      | 그 명령대로(스트림은 끊김)    |
+ * | 스트림 끝                                     | NONE                          |
  */
 
 #include <stdbool.h>
@@ -39,6 +43,7 @@ typedef enum {
     PLAY_BEEP_LOOP,
     PLAY_BEEP_TICK,
     PLAY_CONFIRM,
+    PLAY_STREAM,        /* 스트림 소스(AirPlay), 끝나면 NONE */
 } play_kind_t;
 
 typedef struct {
@@ -64,6 +69,8 @@ typedef struct {
 
 void          audio_player_init(audio_player_t *p);
 play_action_t audio_player_on_cmd(audio_player_t *p, const audio_cmd_t *cmd, const play_env_t *env);
+/* 지금 재생이 NONE이나 STREAM일 때만 true. 알람 소리 중에는 스트림을 시작하지 않는다 */
+bool          audio_player_stream_allowed(const audio_player_t *p);
 /* 지금 소스가 끝났거나(error=false) 실패했을 때(error=true) 다음에 할 일 */
 play_action_t audio_player_on_end(audio_player_t *p, bool error);
 

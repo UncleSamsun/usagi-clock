@@ -8,6 +8,7 @@
 #include "freertos/task.h"
 
 #include "alarm_core.h"
+#include "airplay.h"
 #include "alarm_service_esp.h"
 #include "app_config.h"
 #include "audio.h"
@@ -67,6 +68,7 @@ static void ui_decorate(void *p)
     } else {
         ui->wifi = ns.sta_connected ? UI_WIFI_CONNECTED : UI_WIFI_CONNECTING;
     }
+    ui->airplay = airplay_active();
 }
 
 static void on_alarms_changed(void)
@@ -80,6 +82,8 @@ static void apply_settings(const app_settings_t *s)
     alarm_service_set_fallback_volume(s->default_volume);
     button_gpio_set_long_ms(s->alarm.long_press_ms);
     net_set_hostname(s->device_name);
+    airplay_set_name(s->clipset);
+    airplay_set_enabled(s->airplay_disabled == 0);
 }
 
 static bool session_active(void)
@@ -181,7 +185,15 @@ void app_main(void)
     };
     web_server_start(&hooks);
 
-    /* 7) 웹 업데이트 뒤 첫 부팅이면 60초 뒤 정상 확인 */
+    /* 7) AirPlay 스피커(계획 6): 알람 회차 중에는 새 접속을 거절한다 */
+    static const airplay_hooks_t ap_hooks = { .alarm_busy = session_active };
+    if (airplay_start(&ap_hooks) != ESP_OK) {
+        ESP_LOGE(TAG, "airplay start failed (clock still works)");
+    }
+    airplay_set_name(settings.clipset);
+    airplay_set_enabled(settings.airplay_disabled == 0);
+
+    /* 8) 웹 업데이트 뒤 첫 부팅이면 60초 뒤 정상 확인 */
     const esp_timer_create_args_t t = { .callback = ota_confirm_cb, .name = "ota_ok" };
     esp_timer_handle_t timer;
     if (esp_timer_create(&t, &timer) == ESP_OK) {

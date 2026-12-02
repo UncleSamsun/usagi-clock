@@ -130,6 +130,42 @@ void test_settings_round_trip_and_invalid(void)
     TEST_ASSERT_FALSE(store_decode_settings(sb, len, &got));
 }
 
+void test_settings_roundtrip_airplay(void)
+{
+    static const uint8_t mac[6] = { 0, 0, 0, 0, 0x12, 0x34 };
+    app_settings_t s = app_settings_default(mac);
+    s.airplay_disabled = 1;
+    uint8_t sb[STORE_SETTINGS_BYTES];
+    size_t len = store_encode_settings(&s, sb, sizeof(sb));
+    app_settings_t got;
+    TEST_ASSERT_TRUE(store_decode_settings(sb, len, &got));
+    TEST_ASSERT_EQUAL_UINT8(1, got.airplay_disabled);
+}
+
+/* Review Focus 3: 계획 6 이전에 저장한 설정. airplay_disabled 자리는 패딩이었다 */
+void test_settings_old_padding_reads_airplay_on(void)
+{
+    _Static_assert(offsetof(app_settings_t, airplay_disabled) + 1 == sizeof(app_settings_t),
+                   "airplay_disabled must stay the last byte (old padding)");
+    static const uint8_t mac[6] = { 0, 0, 0, 0, 0x12, 0x34 };
+    app_settings_t s = app_settings_default(mac);
+    s.alarm.snooze_min = 9;
+    uint8_t sb[STORE_SETTINGS_BYTES];
+    size_t len = store_encode_settings(&s, sb, sizeof(sb));
+    app_settings_t got;
+    for (int pad = 0; pad < 256; pad += 85) {   /* 0(보통), 85, 170, 255(쓰레기) */
+        size_t at = STORE_HEADER_BYTES + offsetof(app_settings_t, airplay_disabled);
+        sb[at] = (uint8_t)pad;
+        uint32_t crc = store_crc32(sb + STORE_HEADER_BYTES, sizeof(app_settings_t));
+        for (int i = 0; i < 4; i++) {
+            sb[12 + i] = (uint8_t)(crc >> (8 * i));
+        }
+        TEST_ASSERT_TRUE(store_decode_settings(sb, len, &got));
+        TEST_ASSERT_EQUAL_UINT8(0, got.airplay_disabled);
+        TEST_ASSERT_EQUAL_UINT16(9, got.alarm.snooze_min);
+    }
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -142,5 +178,7 @@ int main(void)
     RUN_TEST(test_alarms_decode_drops_invalid_alarm);
     RUN_TEST(test_encode_buffer_too_small);
     RUN_TEST(test_settings_round_trip_and_invalid);
+    RUN_TEST(test_settings_roundtrip_airplay);
+    RUN_TEST(test_settings_old_padding_reads_airplay_on);
     return UNITY_END();
 }

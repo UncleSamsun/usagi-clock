@@ -1,0 +1,4 @@
+## ALAC 해독(esp_alac_dec)과 AirPlay 광고(mDNS)
+dependencies:
+  espressif/esp_audio_codec: "^2.4.0"
+  espressif/mdns: "^1.4.0"

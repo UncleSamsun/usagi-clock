@@ -862,6 +862,7 @@ function fillSettingsForm() {
   brightness.night_brightness.set(settings.night_brightness);
   night.reset(settings.night_start_min, settings.night_end_min);
   f.device_name.value = settings.device_name;
+  f.airplay.checked = settings.airplay !== false;
 }
 
 async function loadSettings() {
@@ -886,6 +887,7 @@ $('#settings-form').addEventListener('submit', async (ev) => {
     night_start_min: timeToMin(f.night_start.value),
     night_end_min: timeToMin(f.night_end.value),
     device_name: f.device_name.value.trim(),
+    airplay: f.airplay.checked,
   };
   try {
     const before = settings && settings.device_name;

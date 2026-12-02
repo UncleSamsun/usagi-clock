@@ -171,6 +171,13 @@ bool web_settings_from_json(const char *json, const app_settings_t *base, app_se
         snprintf(msg, sizeof(msg), "clipset must be a-z, 0-9, '-', '_' (1-31)");
         goto fail;
     }
+    bool airplay = s.airplay_disabled == 0;
+    f = get_bool(o, "airplay", &airplay);
+    if (f == FIELD_BAD) {
+        snprintf(msg, sizeof(msg), "airplay must be true or false");
+        goto fail;
+    }
+    s.airplay_disabled = airplay ? 0 : 1;
     if (!app_settings_validate(&s)) {
         snprintf(msg, sizeof(msg), "invalid settings");
         goto fail;
@@ -241,6 +248,7 @@ size_t web_settings_to_json(const app_settings_t *s, char *out, size_t n)
     cJSON_AddNumberToObject(o, "night_end_min", s->night_end_min);
     cJSON_AddStringToObject(o, "device_name", s->device_name);
     cJSON_AddStringToObject(o, "clipset", s->clipset);
+    cJSON_AddBoolToObject(o, "airplay", s->airplay_disabled == 0);
     return print_into(o, out, n);
 }
 

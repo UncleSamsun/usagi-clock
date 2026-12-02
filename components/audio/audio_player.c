@@ -67,12 +67,20 @@ play_action_t audio_player_on_cmd(audio_player_t *p, const audio_cmd_t *cmd, con
     case AUDIO_OP_CONFIRM:
         a.kind = PLAY_CONFIRM;
         break;
+    case AUDIO_OP_STREAM:
+        a.kind = PLAY_STREAM;
+        break;
     default:
         break;
     }
 
     p->current = a;
     return a;
+}
+
+bool audio_player_stream_allowed(const audio_player_t *p)
+{
+    return p->current.kind == PLAY_NONE || p->current.kind == PLAY_STREAM;
 }
 
 play_action_t audio_player_on_end(audio_player_t *p, bool error)
@@ -92,6 +100,7 @@ play_action_t audio_player_on_end(audio_player_t *p, bool error)
     case PLAY_CLIP:
     case PLAY_BEEP_TICK:
     case PLAY_CONFIRM:
+    case PLAY_STREAM:
     default:
         a = make(PLAY_NONE, 0);
         break;

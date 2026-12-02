@@ -156,6 +156,23 @@ void test_settings_to_json_round_trip(void)
     TEST_ASSERT_EQUAL_MEMORY(&b, &s, sizeof(b));
 }
 
+void test_json_airplay_get_put(void)
+{
+    app_settings_t b = base(), s;
+    TEST_ASSERT_GREATER_THAN_size_t(0, web_settings_to_json(&b, buf, sizeof(buf)));
+    TEST_ASSERT_NOT_NULL(strstr(buf, "\"airplay\":true"));
+    TEST_ASSERT_TRUE(web_settings_from_json("{\"airplay\":false}", &b, &s, err, sizeof(err)));
+    TEST_ASSERT_EQUAL_UINT8(1, s.airplay_disabled);
+    web_settings_to_json(&s, buf, sizeof(buf));
+    TEST_ASSERT_NOT_NULL(strstr(buf, "\"airplay\":false"));
+    TEST_ASSERT_TRUE(web_settings_from_json("{\"snooze_min\":6}", &s, &s, err, sizeof(err)));
+    TEST_ASSERT_EQUAL_UINT8(1, s.airplay_disabled);   /* 안 보내면 그대로 */
+    TEST_ASSERT_TRUE(web_settings_from_json("{\"airplay\":true}", &s, &s, err, sizeof(err)));
+    TEST_ASSERT_EQUAL_UINT8(0, s.airplay_disabled);
+    TEST_ASSERT_FALSE(web_settings_from_json("{\"airplay\":\"no\"}", &b, &s, err, sizeof(err)));
+    TEST_ASSERT_EQUAL_STRING("airplay must be true or false", err);
+}
+
 void test_pick_alarm_id(void)
 {
     alarm_t list[255];
@@ -207,6 +224,7 @@ int main(void)
     RUN_TEST(test_settings_partial_update);
     RUN_TEST(test_settings_rejects_invalid);
     RUN_TEST(test_settings_to_json_round_trip);
+    RUN_TEST(test_json_airplay_get_put);
     RUN_TEST(test_pick_alarm_id);
     RUN_TEST(test_alarms_to_json);
     RUN_TEST(test_wifi_and_time_json);

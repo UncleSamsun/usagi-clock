@@ -65,7 +65,7 @@ bool app_settings_validate(const app_settings_t *s)
            in_range(s->day_brightness, APP_BRIGHTNESS_MIN, 100) &&
            in_range(s->night_brightness, APP_BRIGHTNESS_MIN, 100) &&
            s->night_start_min < APP_MINUTES_PER_DAY && s->night_end_min < APP_MINUTES_PER_DAY &&
-           app_device_name_ok(s->device_name) && app_clipset_name_ok(s->clipset);
+           app_device_name_ok(s->device_name) && app_clipset_name_ok(s->clipset) && s->airplay_disabled <= 1;
 }
 
 bool app_night_active(int64_t local_s, uint16_t start_min, uint16_t end_min)

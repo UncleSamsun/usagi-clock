@@ -31,6 +31,7 @@ typedef struct {
     char      line1[40];          /* SETUP: 안내 문구(SSID 등) */
     char      line2[40];
     char      nick[32];           /* 기기 별명(= 클립 세트 이름). 비면 제품 이름 */
+    bool      airplay;            /* AirPlay 재생 중: 상태 줄 Wi-Fi 표시 옆에 "AirPlay"(계획 6) */
 } ui_state_t;
 
 typedef struct { int sclk, mosi, miso, cs, dc, rst, bl; } display_ui_pins_t;

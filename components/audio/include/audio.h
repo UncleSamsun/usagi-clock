@@ -54,6 +54,7 @@ typedef enum {
     AUDIO_OP_PRE_TICK,     /* 미리 알림 1회: 클립(계획 3), 없으면 짧은 비프 */
     AUDIO_OP_CONFIRM,      /* 길게 누르기 확인음 */
     AUDIO_OP_PREVIEW,      /* 노래 미리 듣기 10초(계획 4) */
+    AUDIO_OP_STREAM,       /* 등록된 스트림 소스(AirPlay) 재생. 가장 낮은 우선순위, volume 무시(계획 6) */
 } audio_op_t;
 
 typedef struct {
@@ -69,6 +70,15 @@ typedef struct {
 esp_err_t audio_start(int bclk_gpio, int ws_gpio, int dout_gpio);
 /* 길이 8 큐. 꽉 차면 이번 명령을 버리고 경고 로그 */
 void      audio_post(const audio_cmd_t *cmd);
+
+/* 스트림 소스(AirPlay). 오디오 작업이 44.1kHz 모노를 끌어간다 */
+typedef struct {
+    /* 최대 n샘플을 채운다(볼륨은 소스가 적용). n보다 적게 주면 스트림이 끝난 것이다 */
+    size_t (*read)(int16_t *out, size_t n);
+    /* 다른 소리 명령에 밀려 끊겼거나 시작을 거절당함. 오디오 작업에서 불리니 바로 돌아올 것 */
+    void   (*preempted)(void);
+} audio_stream_src_t;
+void      audio_set_stream_source(const audio_stream_src_t *src);
 #endif
 
 #ifdef __cplusplus

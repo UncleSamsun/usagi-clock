@@ -22,7 +22,7 @@ const alarms = [
   { id: 1, enabled: true, hour: 7, minute: 0, days: 31, pre_minutes: 5, pre_volume: 60, main_volume: 70, label: '출근' },
   { id: 2, enabled: false, hour: 9, minute: 30, days: 96, pre_minutes: 0, pre_volume: 60, main_volume: 60, label: '늦잠' },
 ];
-let settings = { snooze_min: 5, long_press_ms: 2000, auto_stop_min: 15, default_volume: 70, day_brightness: 80,
+let settings = { airplay: true, snooze_min: 5, long_press_ms: 2000, auto_stop_min: 15, default_volume: 70, day_brightness: 80,
   night_brightness: 15, night_start_min: 23 * 60, night_end_min: 7 * 60, device_name: 'chiikawatch-1a2b',
   clipset: 'usagi' };
 const songs = new Map();   /* /sd/sounds 예비 노래(지금 웹에서는 안 씀) */

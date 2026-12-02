@@ -16,3 +16,6 @@ sdcard/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Docker(espressif/idf)로 빌드할 때의 빌드 폴더
+build-docker/

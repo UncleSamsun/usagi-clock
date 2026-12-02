@@ -40,6 +40,9 @@ static mp3_stream_t s_song;
 static size_t s_preview_left;
 static clip_cache_t s_clips;
 static size_t s_clip_pos;
+static audio_stream_src_t s_stream;      /* AirPlay. read가 NULL이면 등록 안 됨 */
+
+#define STREAM_RATE 44100
 
 /* ===== I2S ===== */
 
@@ -159,6 +162,11 @@ static void start_action(play_action_t a)
         s_clip_pos = 0;
         set_rate((uint32_t)s_clips.rate[a.clip_index]);
         break;
+    case PLAY_STREAM:
+        close_song();
+        set_rate(STREAM_RATE);
+        ESP_LOGI(TAG, "stream");
+        break;
     case PLAY_BEEP_LOOP:
         close_song();
         beep_start(&s_beep, BEEP_ALARM_LOOP, a.volume);
@@ -216,6 +224,21 @@ static void handle_cmd(const audio_cmd_t *cmd)
         env.n_clips = (env.sd_ok && strcmp(s_clips.set_name, set) == 0) ? s_clips.count : 0;
     }
 
+    if (cmd->op == AUDIO_OP_STREAM) {
+        /* 스트림은 가장 낮은 우선순위: 알람 소리 중이거나 소스가 없으면 거절 */
+        if (s_stream.read == NULL || !audio_player_stream_allowed(&s_player)) {
+            if (s_stream.preempted != NULL) {
+                s_stream.preempted();
+            }
+            return;
+        }
+        if (s_act.kind == PLAY_STREAM) {
+            return;   /* 이미 재생 중 */
+        }
+    } else if (s_act.kind == PLAY_STREAM && s_stream.preempted != NULL) {
+        s_stream.preempted();   /* 다른 소리가 스트림을 밀어낸다 */
+    }
+
     /* 새 명령은 지금 소리를 바로 끊는다(클립이 1초보다 길어도 다음 초 명령에서 끊김) */
     start_action(audio_player_on_cmd(&s_player, cmd, &env));
 }
@@ -266,6 +289,10 @@ static size_t fill(int16_t *buf, size_t n, bool *ended, bool *error)
         *ended = s_clip_pos >= len;
         break;
     }
+    case PLAY_STREAM:
+        got = s_stream.read != NULL ? s_stream.read(buf, n) : 0;   /* 볼륨은 소스가 적용 */
+        *ended = got < n;
+        break;
     case PLAY_BEEP_LOOP:
     case PLAY_BEEP_TICK:
     case PLAY_CONFIRM:
@@ -311,6 +338,12 @@ static void audio_task(void *arg)
             start_action(audio_player_on_end(&s_player, error));
         }
     }
+}
+
+void audio_set_stream_source(const audio_stream_src_t *src)
+{
+    /* 부팅 때 airplay_start에서 한 번, 오디오 작업이 STREAM을 받기 전에 부른다 */
+    s_stream = *src;
 }
 
 void audio_post(const audio_cmd_t *cmd)

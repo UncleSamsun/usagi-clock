@@ -2,4 +2,4 @@
 dependencies:
   espressif/esp_lcd_ili9341: "^2.0.0"
   espressif/esp_lvgl_port: "^2.4.0"
-  lvgl/lvgl: "^9.2.0"
+  lvgl/lvgl: "~9.5.0"   # 9.6은 설정 경고(-Werror)로 빌드가 멈춘다. 검증한 9.5대로 고정(2026-12-02)

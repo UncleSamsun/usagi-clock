@@ -161,6 +161,60 @@ void test_preview(void)
     TEST_ASSERT_EQUAL_INT(PLAY_NONE, audio_player_on_cmd(&p, &c, &env).kind);
 }
 
+/* 계획 6: AirPlay 스트림은 가장 낮은 우선순위 */
+void test_stream_cmd_gives_stream(void)
+{
+    audio_cmd_t c = cmd(AUDIO_OP_STREAM, 0, "");
+    TEST_ASSERT_TRUE(audio_player_stream_allowed(&p));
+    TEST_ASSERT_EQUAL_INT(PLAY_STREAM, audio_player_on_cmd(&p, &c, &ENV_OK).kind);
+    TEST_ASSERT_TRUE(audio_player_stream_allowed(&p));
+}
+
+void test_stream_allowed_only_when_idle_or_stream(void)
+{
+    const audio_op_t busy[] = { AUDIO_OP_ALARM_LOOP, AUDIO_OP_PRE_TICK, AUDIO_OP_CONFIRM, AUDIO_OP_PREVIEW };
+    for (size_t i = 0; i < sizeof(busy) / sizeof(busy[0]); i++) {
+        audio_player_init(&p);
+        audio_cmd_t c = cmd(busy[i], 50, "a.mp3");
+        audio_player_on_cmd(&p, &c, &ENV_OK);
+        TEST_ASSERT_FALSE(audio_player_stream_allowed(&p));
+    }
+    play_env_t no_sd = { .sd_ok = false };
+    audio_player_init(&p);
+    audio_cmd_t alarm = cmd(AUDIO_OP_ALARM_LOOP, 50, "");
+    audio_player_on_cmd(&p, &alarm, &no_sd);   /* BEEP_LOOP */
+    TEST_ASSERT_FALSE(audio_player_stream_allowed(&p));
+    audio_cmd_t tick = cmd(AUDIO_OP_PRE_TICK, 50, "");
+    audio_player_on_cmd(&p, &tick, &no_sd);    /* BEEP_TICK */
+    TEST_ASSERT_FALSE(audio_player_stream_allowed(&p));
+}
+
+/* Review Focus 1: 본 알람 노래 중에는 스트림을 시작하지 않는다 */
+void test_stream_refused_while_alarm_song(void)
+{
+    audio_cmd_t alarm = cmd(AUDIO_OP_ALARM_LOOP, 70, "usagi");
+    audio_player_on_cmd(&p, &alarm, &ENV_OK);
+    TEST_ASSERT_FALSE(audio_player_stream_allowed(&p));
+    TEST_ASSERT_EQUAL_INT(PLAY_SONG, p.current.kind);
+}
+
+void test_stream_end_goes_none(void)
+{
+    audio_cmd_t c = cmd(AUDIO_OP_STREAM, 0, "");
+    audio_player_on_cmd(&p, &c, &ENV_OK);
+    TEST_ASSERT_EQUAL_INT(PLAY_NONE, audio_player_on_end(&p, false).kind);
+    TEST_ASSERT_TRUE(audio_player_stream_allowed(&p));
+}
+
+void test_pre_tick_preempts_stream(void)
+{
+    audio_cmd_t s = cmd(AUDIO_OP_STREAM, 0, "");
+    audio_player_on_cmd(&p, &s, &ENV_OK);
+    audio_cmd_t tick = cmd(AUDIO_OP_PRE_TICK, 40, "usagi");
+    TEST_ASSERT_EQUAL_INT(PLAY_CLIP, audio_player_on_cmd(&p, &tick, &ENV_OK).kind);
+    TEST_ASSERT_FALSE(audio_player_stream_allowed(&p));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -177,5 +231,10 @@ int main(void)
     RUN_TEST(test_clip_end_is_silence);
     RUN_TEST(test_stop_and_confirm);
     RUN_TEST(test_preview);
+    RUN_TEST(test_stream_cmd_gives_stream);
+    RUN_TEST(test_stream_allowed_only_when_idle_or_stream);
+    RUN_TEST(test_stream_refused_while_alarm_song);
+    RUN_TEST(test_stream_end_goes_none);
+    RUN_TEST(test_pre_tick_preempts_stream);
     return UNITY_END();
 }

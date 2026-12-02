@@ -120,15 +120,18 @@ static void fmt_nick(const ui_state_t *s, const char *suffix, char *out, size_t 
     snprintf(out, n, "%s%s", i > 0 ? up : "CHIIKAWATCH", suffix);
 }
 
-static void render_wifi(ui_wifi_t w)
+static void render_wifi(ui_wifi_t w, bool airplay)
 {
+    const char *t;
     switch (w) {
-    case UI_WIFI_CONNECTED:  lv_label_set_text(s_wifi_lbl, LV_SYMBOL_WIFI); break;
-    case UI_WIFI_CONNECTING: lv_label_set_text(s_wifi_lbl, LV_SYMBOL_WIFI " ..."); break;
-    case UI_WIFI_AP:         lv_label_set_text(s_wifi_lbl, "AP"); break;
+    case UI_WIFI_CONNECTED:  t = LV_SYMBOL_WIFI; break;
+    case UI_WIFI_CONNECTING: t = LV_SYMBOL_WIFI " ..."; break;
+    case UI_WIFI_AP:         t = "AP"; break;
     case UI_WIFI_NONE:
-    default:                 lv_label_set_text(s_wifi_lbl, ""); break;
+    default:                 t = ""; break;
     }
+    /* AirPlay 재생 중이면 앞에 붙인다(기본 글꼴의 영문, 계획 6) */
+    lv_label_set_text_fmt(s_wifi_lbl, "%s%s", airplay ? "AirPlay  " : "", t);
 }
 
 /* LVGL 잠금 안에서만 부른다 */
@@ -136,7 +139,7 @@ static void render(const ui_state_t *s)
 {
     char buf[96];
 
-    render_wifi(s->wifi);
+    render_wifi(s->wifi, s->airplay);
 
     if (!s->time_known) {
         lv_label_set_text(s_title_lbl, s->mode == UI_MODE_SETUP ? "SETUP MODE" : "CHIIKAWATCH");

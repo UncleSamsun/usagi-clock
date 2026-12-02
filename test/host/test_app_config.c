@@ -25,6 +25,16 @@ void test_defaults_are_valid(void)
     TEST_ASSERT_EQUAL_UINT8(70, s.default_volume);
     TEST_ASSERT_EQUAL_UINT16(1380, s.night_start_min);
     TEST_ASSERT_EQUAL_UINT16(420, s.night_end_min);
+    TEST_ASSERT_EQUAL_UINT8(0, s.airplay_disabled);   /* AirPlay 기본 켜짐 */
+}
+
+void test_validate_airplay_flag(void)
+{
+    app_settings_t t = s;
+    t.airplay_disabled = 1;
+    TEST_ASSERT_TRUE(app_settings_validate(&t));
+    t.airplay_disabled = 2;
+    TEST_ASSERT_FALSE(app_settings_validate(&t));
 }
 
 static void expect_invalid(app_settings_t bad)
@@ -116,5 +126,6 @@ int main(void)
     RUN_TEST(test_night_window_wraps_midnight);
     RUN_TEST(test_night_window_same_day_and_disabled);
     RUN_TEST(test_ringing_overrides_night);
+    RUN_TEST(test_validate_airplay_flag);
     return UNITY_END();
 }
