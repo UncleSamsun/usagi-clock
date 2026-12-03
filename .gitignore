@@ -19,3 +19,6 @@ Thumbs.db
 
 # Docker(espressif/idf)로 빌드할 때의 빌드 폴더
 build-docker/
+
+# 케이스 STL·미리보기 그림(hardware/case/check.py가 만든다)
+hardware/case/out/
